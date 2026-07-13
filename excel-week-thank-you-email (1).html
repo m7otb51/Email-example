@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+
+  /* الكمبيوتر + الآيباد */
+  body {
+    margin: 0;
+    padding: 0;
+    background: #ffffff !important;
+    font-family: Tahoma, Arial, sans-serif;
+    direction: rtl;
+    text-align: right;
+    font-size: 17px;
+    line-height: 1.9;
+  }
+
+  .email-container {
+    width: 100%;
+    max-width: 700px;
+    margin: 0 auto;
+    background: #ffffff;
+    border-radius: 18px;
+    border: 1px solid #e0e0e0;
+    overflow: hidden;
+  }
+
+  .header {
+    text-align: center;
+    padding: 18px 0 8px;
+  }
+
+  .header img {
+    width: 95px !important;
+  }
+
+  /* تكبير الهيدر على الكمبيوتر فقط */
+  @media (min-width: 768px) {
+    .header img {
+      width: 130px !important;
+    }
+    .header {
+      padding: 28px 0 15px;
+    }
+  }
+
+  .divider {
+    height: 3px;
+    background: #f59b24;
+    width: 100%;
+  }
+
+  .content {
+    padding: 22px 22px;
+    color: #2b2b2b;
+    direction: rtl;
+    unicode-bidi: embed;
+    font-size: 17px;
+  }
+
+  .highlight-blue { color: #004c91; font-weight: bold; }
+  .highlight-orange { color: #f59b24; font-weight: bold; }
+
+  .fit-box {
+    background: #f8f8fa;
+    border-right: 5px solid #f59b24;
+    border-radius: 10px;
+    padding: 18px 18px;
+    font-size: 17px;
+    line-height: 1.9;
+    margin-top: 20px;
+    width: 95%;
+    max-width: 95%;
+  }
+
+  /* الجوال */
+  @media (max-width: 600px) {
+    body {
+      font-size: 13px !important;
+      line-height: 1.85;
+    }
+    .content {
+      font-size: 13px !important;
+    }
+    .fit-box {
+      font-size: 13px !important;
+      padding: 15px 15px;
+      line-height: 1.8;
+    }
+    .footer {
+      font-size: 12px !important;
+    }
+  }
+
+  .footer {
+    text-align: center;
+    padding: 15px;
+    font-size: 13px;
+    background: #fafafa;
+    color: #555;
+    border-top: 1px solid #e0e0e0;
+  }
+
+  .attachment-note {
+    text-align: center;
+    margin-top: 22px;
+    padding: 12px 16px;
+    background: #eef6ff;
+    border-radius: 10px;
+    color: #004c91;
+    font-weight: bold;
+  }
+
+</style>
+</head>
+
+<body>
+
+<div class="email-container">
+
+  <div class="header">
+    <img src="https://raw.githubusercontent.com/mo7alotaibi/logo/main/IMG_9868.png">
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="content">
+
+    <div class="fit-box">
+      أخي <span class="highlight-blue">{{name}}</span>
+    </div>
+
+    <p style="margin-top:22px;">
+      نشكرك على حضورك وتفاعلك المميز خلال فعاليات
+      <span class="highlight-orange">سلسلة أسبوع الإكسل</span>،
+      ونقدّر وقتك وجهدك في متابعة جميع جلسات السلسلة.
+    </p>
+
+    <p style="margin-top:18px;">
+      يسعد فريق <span class="highlight-orange">المالية</span>
+      أن يضمك إلى قائمة الحاضرين المميزين لهذه السلسلة، ونتمنى أن تكون
+      قد استفدت من المحتوى المقدَّم، ونتطلع لرؤيتك في فعالياتنا القادمة.
+    </p>
+
+    <div class="attachment-note">
+      مرفق مع هذا الإيميل شهادة حضورك لسلسلة أسبوع الإكسل
+    </div>
+
+    <p style="text-align:center; margin-top:25px;">
+      نتمنى لك دوام التوفيق والنجاح،<br>
+      <span class="highlight-orange">فريق المالية</span><br>
+      <span class="highlight-blue">نادي كلية الاقتصاد والإدارة | جامعة الملك عبدالعزيز</span>
+    </p>
+
+  </div>
+
+  <div class="footer">
+    جميع الحقوق محفوظة © <span class="highlight-blue">نادي كلية الاقتصاد والإدارة</span>
+  </div>
+
+</div>
+
+</body>
+</html>
