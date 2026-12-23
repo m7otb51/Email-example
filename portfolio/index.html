@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <title>Mohammed Alotaibi, BI and business analysis</title>
-<meta name="claude:search" content="Portfolio website of Mohammed Ayed Alotaibi, a Management Information Systems student. Shows Power BI dashboards, a leave planning prototype and automation projects in a calm, light layout. English and Arabic.">
+<meta name="claude:search" content="Portfolio website of Mohammed Ayed Alotaibi, a Management Information Systems student. Shows Power BI dashboards, a leave planning prototype and automation projects in a calm, light paper layout. English and Arabic.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Mohammed Ayed Alotaibi, MIS student and CAPM holder. Power BI dashboards, business analysis and automation from Saudi Aramco and King Abdulaziz University.">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#f0ebe7">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-<link rel="preload" href="assets/fonts/readex-pro-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/hanken-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <a class="skip" href="#work" data-i="skip">Skip to the projects</a>
 
 <header class="top">
-  <div class="wrap">
+  <div class="container bar">
     <a class="me" href="#top" data-i="name">Mohammed Alotaibi</a>
     <nav aria-label="Main" data-ia="nav">
       <a href="#work" data-i="nWork">Work</a>
@@ -28,30 +28,35 @@
 </header>
 
 <main id="top">
-<section class="hero wrap" aria-labelledby="name">
-  <div class="stage">
+<section class="hero" aria-labelledby="name">
+  <div class="container stage">
     <div class="intro">
-      <h1 id="name" data-i="hero">I turn scattered data into dashboards that support decisions.</h1>
-      <p data-i="pitch">I’m Mohammed Alotaibi, a Management Information Systems student and CAPM holder with training at Saudi Aramco.</p>
-      <p class="acts"><a class="btn" href="#work" data-i="aWork">See my work</a><a class="btn quiet" href="Mohammed-Alotaibi-CV.pdf" data-i="aCv">Read my CV (PDF)</a></p>
+      <h1 id="name" data-i="hero">I turn scattered data into clear dashboards</h1>
+      <p class="lead" data-i="pitch">Management Information Systems student and CAPM holder, trained at Saudi Aramco.</p>
+      <p class="acts"><a class="btn ink" href="#work" data-i="aWork">See my work</a><a class="btn" href="Mohammed-Alotaibi-CV.pdf" data-i="aCv">Read my CV (PDF)</a></p>
     </div>
-    <img class="face" src="assets/portrait.webp" width="385" height="317" alt="Portrait of Mohammed Alotaibi" data-alt="altMe">
+    <div class="desk">
+      <img class="sheet s1" src="assets/budget.webp" width="1400" height="794" alt="">
+      <img class="sheet s2" src="assets/leave-screen.webp" width="1308" height="848" alt="">
+      <img class="sheet s3" src="assets/rasd-operation.webp" width="1400" height="778" alt="" fetchpriority="high">
+      <figure class="sheet me-print"><img src="assets/portrait.webp" width="385" height="317" alt="Portrait of Mohammed Alotaibi" data-alt="altMe"><figcaption data-i="name">Mohammed Alotaibi</figcaption></figure>
+    </div>
   </div>
 </section>
 
-<section id="work" class="work wrap">
-  <div class="open">
+<section id="work" class="work">
+  <div class="container open">
     <h2 data-i="wT">Work at Saudi Aramco</h2>
-    <p data-i="wP">Three projects from my cooperative training in 2026.</p>
+    <p class="lead" data-i="wP">Three projects from my cooperative training in 2026.</p>
   </div>
 
-  <article class="case" id="rasd">
+  <article class="case container" id="rasd">
     <header>
       <h3 data-i="rT">One dashboard for a whole department</h3>
       <div><p data-i="rP">A Power BI environment that brings a department’s reports together: budget, safety, helpdesk, services and car sharing. Built with the team; I worked on data preparation, data modeling and DAX.</p><p class="tools">Power BI, DAX, Power Query, Excel, SharePoint</p></div>
     </header>
-    <div class="field">
-      <div class="tabs" role="tablist" aria-label="Dashboard pages" data-ia="tabs">
+    <div class="field viewer">
+      <div class="tabs" role="tablist" aria-orientation="vertical" aria-label="Dashboard pages" data-ia="tabs">
       <button role="tab" id="t0" aria-controls="p0" aria-selected="true" data-i="t0">Overview</button>
       <button role="tab" id="t1" aria-controls="p1" aria-selected="false" tabindex="-1" data-i="t1">Budget</button>
       <button role="tab" id="t2" aria-controls="p2" aria-selected="false" tabindex="-1" data-i="t2">Safety</button>
@@ -71,12 +76,13 @@
     <p class="note" data-i="mask">Figures in the Aramco screenshots are masked. Select a screenshot to open it full size.</p>
   </article>
 
-  <article class="case" id="kpi">
+  <article class="case board" id="kpi">
+    <div class="container">
     <header>
       <h3 data-i="kT">Every KPI answers to one date filter</h3>
       <div><p data-i="kP">One Power BI page that brings KPI data from several Excel and SharePoint sources and shows each KPI against its target.</p><p class="tools">Power BI, DAX, Power Query, Excel, SharePoint</p></div>
     </header>
-    <div class="field split">
+    <div class="field">
       <a class="shot" href="assets/kpi.webp"><img loading="lazy" src="assets/kpi.webp" width="1333" height="737" alt="DSSU KPI Performance Monitor for 2026, year to date" data-alt="alK"></a>
       <dl>
         <div><dt data-i="k1">One date structure</dt><dd data-i="k1b">A single Year and Quarter choice filters every KPI on the page.</dd></div>
@@ -84,9 +90,10 @@
         <div><dt data-i="k3">A title that keeps up</dt><dd data-i="k3b">SELECTEDVALUE writes the chosen period into the title, or YTD for all quarters.</dd></div>
       </dl>
     </div>
+    </div>
   </article>
 
-  <article class="case" id="leave">
+  <article class="case container" id="leave">
     <header>
       <h3 data-i="lT">Catch the leave conflict before it is submitted</h3>
       <div><p data-i="lP">A web application concept for planning team leave alongside SAP. I analyzed the process, wrote the requirements and designed the interactive prototype.</p><p class="tools" data-i="lTools">Business analysis, requirements, Figma</p></div>
@@ -105,64 +112,58 @@
   </article>
 </section>
 
-<section id="university" class="uni wrap">
+<section id="university" class="uni container">
   <h2 data-i="uT">Built for King Abdulaziz University’s students</h2>
   <article class="mail">
-    <img loading="lazy" src="assets/certificate-email.webp" width="960" height="540" alt="Arabic certificate email with the FEA Club logo" data-alt="alM">
+    <div class="well"><img class="sheet" loading="lazy" src="assets/certificate-email.webp" width="604" height="480" alt="Arabic certificate email with the FEA Club logo" data-alt="alM"></div>
     <div><h3 data-i="u1">Certificates that send themselves</h3><p data-i="u1b">Automated certificates and personal acceptance emails for the FEA Club, fed by Google Forms and Google Sheets.</p><p class="tools" data-i="u1c">Google Apps Script, JavaScript, HTML email</p></div>
   </article>
   <article class="teams">
-    <img loading="lazy" src="assets/fea-dashboard.webp" width="960" height="540" alt="Arabic dashboard comparing student teams by points, attendance, courses and visits" data-alt="alF">
+    <div class="well"><img class="sheet" loading="lazy" src="assets/fea-dashboard.webp" width="890" height="496" alt="Arabic dashboard comparing student teams by points, attendance, courses and visits" data-alt="alF"></div>
     <div><h3 data-i="u2">Twelve student teams, compared fairly</h3><p data-i="u2b">A dashboard and KPIs that evaluate each team’s performance.</p></div>
   </article>
   <article class="ba">
-    <img loading="lazy" src="assets/ba-website.webp" width="960" height="540" alt="Arabic page that helps students decide whether Business Administration suits them" data-alt="alB">
+    <div class="well"><img class="sheet" loading="lazy" src="assets/ba-website.webp" width="960" height="543" alt="Arabic page that helps students decide whether Business Administration suits them" data-alt="alB"></div>
     <div><h3 data-i="u3">A website that explains the major</h3><p data-i="u3b">A proposal, designed and built in Framer, that introduces the Business Administration specialization and its academic content.</p><p><a href="https://bus-kau.framer.website/" data-i="u3c">Visit the Business Administration site</a></p></div>
   </article>
   <article class="shop">
-    <img loading="lazy" src="assets/workshop.webp" width="615" height="346" alt="Presenting a data visualization slide to a classroom of students" data-alt="alW">
+    <div class="well photo"><img loading="lazy" src="assets/workshop.webp" width="615" height="346" alt="Presenting a data visualization slide to a classroom of students" data-alt="alW"></div>
     <div><h3 data-i="u4">Recruiting and teaching the MIS team</h3><p data-i="u4b">A recruitment website built in Framer to replace a Google Forms application, and workshops on Power BI and data analysis.</p></div>
   </article>
 </section>
 
-<section id="background" class="back wrap">
+<section id="background" class="back container">
     <h2 data-i="bT">Background</h2>
-    <div class="cols">
-      <div>
-        <h3 data-i="b1">Experience</h3>
-        <ul class="roll">
+    <div class="group"><h3 data-i="b1">Experience</h3>
+<ul class="roll">
           <li><b data-i="e1">Cooperative Trainee, Saudi Aramco</b><span data-i="e1b">Business intelligence and business analysis. June to December 2026</span></li>
           <li><b data-i="e2">Student Data System Manager, FEA Club</b><span data-i="e2b">Faculty of Economics and Administration</span></li>
           <li><b data-i="e3">Vice President of Human Resources, MIS Team</b><span data-i="e3b">King Abdulaziz University</span></li>
           <li><b data-i="e4">Co-Leader, Business Administration Team</b><span data-i="e4b">King Abdulaziz University</span></li>
-        </ul>
-        <h3 data-i="b2">Education and recognition</h3>
-        <ul class="roll">
-          <li><b data-i="g1">Bachelor of Management Information Systems</b><span data-i="g1b">King Abdulaziz University. Expected graduation 2026–2027</span></li>
+        </ul></div>
+<div class="group"><h3 data-i="b2">Education and recognition</h3>
+<ul class="roll three">
+          <li><b data-i="g1">Bachelor of Management Information Systems</b><span data-i="g1b">King Abdulaziz University. Expected graduation 2026 to 2027</span></li>
           <li><b data-i="g2">Certified Associate in Project Management (CAPM®)</b><span data-i="g2b">Project Management Institute</span></li>
           <li><b data-i="g3">Academic Excellence Award</b><span data-i="g3b">Received twice</span></li>
-        </ul>
-      </div>
-      <div>
-        <h3 data-i="b3">Skills</h3>
-        <dl class="skills">
+        </ul></div>
+<div class="group"><h3 data-i="b3">Skills</h3>
+<dl class="skills">
           <div><dt data-i="s1">Business intelligence</dt><dd data-i="s1b">Power BI, DAX, Power Query, data modeling, data visualization, KPI development, Excel</dd></div>
           <div><dt data-i="s2">Business and systems analysis</dt><dd data-i="s2b">Requirements gathering, process analysis, system analysis, DFD, UML, prototyping</dd></div>
           <div><dt data-i="s3">Development and automation</dt><dd data-i="s3b">SQL, JavaScript, Google Apps Script, HTML email, Google Sheets and Forms, Framer</dd></div>
           <div><dt data-i="s5">Languages</dt><dd data-i="s5b">Arabic and English</dd></div>
-        </dl>
-      </div>
-    </div>
-  </section>
+        </dl></div>
+</section>
 </main>
 
-<footer id="contact" class="wrap">
-  <div class="end">
+<footer id="contact" class="desk-ground">
+  <div class="container end">
     <div><h2 data-i="cT">Let’s work together</h2><p data-i="cP">Based in Jeddah and open to relocation.</p></div>
     <ul>
-      <li><a class="btn" href="mailto:mohammad@alotaibi.sa" dir="ltr">mohammad@alotaibi.sa</a></li>
-      <li><a class="btn quiet" href="tel:+966500117187" dir="ltr">+966 50 011 7187</a></li>
-      <li><a class="btn quiet" href="https://www.linkedin.com/in/mohammad-alotaibi-capm%C2%AE-911784308">LinkedIn</a></li>
+      <li><a class="btn ink" href="mailto:mohammad@alotaibi.sa" dir="ltr">mohammad@alotaibi.sa</a></li>
+      <li><a class="btn" href="tel:+966500117187" dir="ltr">+966 50 011 7187</a></li>
+      <li><a class="btn" href="https://www.linkedin.com/in/mohammad-alotaibi-capm%C2%AE-911784308">LinkedIn</a></li>
     </ul>
   </div>
 </footer>

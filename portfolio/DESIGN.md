@@ -1,10 +1,11 @@
-# Design: calm and modern
+# Design: work on a daylit desk
 
-Replaced the first roshan-facade direction at the owner's request: calmer colors, smoother, clearer structure, no borders or ornament.
+Full redesign with the Hallmark skill (theme Coral, shape Workbench), at the owner's request. It replaced the cool blue-green version, commit 2854660.
 
-- **Color:** white ground, mist `#e6eef1` fields, deep blue-green `#234b5a` for actions, ink `#16292f`, secondary text `#4c626a`. Rose appears only for a leave conflict.
-- **Type:** Readex Pro for everything, Latin and Arabic.
-- **Shape:** no borders. Grouping comes from soft fields (28px radius) and space.
-- **Structure:** hero, three Aramco case studies in one repeated order (summary, tools, screen), university projects, background, one compact contact row. The hero and dashboard viewer fit a 600px-tall laptop viewport. No org names, approval steps or people beyond the owner.
-- **Motion:** sliding tab highlight, page crossfade, eased hovers. Off under reduced motion.
+- **Idea:** the owner's real dashboards lie on a warm desk as sheets of paper. Light comes from the left, so every shadow falls right.
+- **Color:** warm grey paper, near-black brown ink, one softer brown band for the KPI project. Coral appears only for a leave conflict, link underlines and focus.
+- **Type:** Hanken Grotesk for Latin (Coral's General Sans is not licensed for this repository) and IBM Plex Sans Arabic for Arabic. Both self-hosted.
+- **Controls:** 8px paper cards that lift 2px. Choices ride in a pressed groove. No borders or hairlines.
+- **Structure:** hero desk, three Aramco projects each composed differently, university projects, background, one compact contact row. The hero and dashboard viewer fit a 600px-tall laptop viewport. No approval steps or people beyond the owner.
+- **Motion:** the hero sheets settle once, the tab card slides. Off under reduced motion.
 - **Images:** from the owner's presentation and PDF portfolio. Third-party names and one unmasked figure are covered.
