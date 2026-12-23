@@ -1,6 +1,6 @@
 {
 const ar = {
-skip:'انتقل إلى المشاريع',nav:'الرئيسية',nWork:'المشاريع',nUni:'الجامعة',nBack:'الخلفية',nContact:'التواصل',
+skip:'انتقل إلى المشاريع',nav:'الرئيسية',menu:'القائمة',zoom:'لقطة الشاشة بالحجم الكامل',close:'إغلاق',nWork:'المشاريع',nUni:'الجامعة',nBack:'الخلفية',nContact:'التواصل',
 name:'محمد العتيبي',
 hero:'أحوّل البيانات المتفرقة إلى لوحات واضحة',
 pitch:'طالب نظم معلومات إدارية وحاصل على شهادة CAPM، وتدربت في أرامكو السعودية.',
@@ -126,6 +126,25 @@ function mark() {
 addEventListener('scroll', mark, {passive: true});
 addEventListener('resize', mark);
 mark();
+// Phone menu
+const menu = document.getElementById('menu'), nav = document.getElementById('nav');
+const openMenu = on => { menu.setAttribute('aria-expanded', on); nav.classList.toggle('show', on); };
+menu.onclick = () => openMenu(menu.getAttribute('aria-expanded') !== 'true');
+nav.onclick = e => { if (e.target.closest('a')) openMenu(false); };
+addEventListener('keydown', e => { if (e.key === 'Escape' && nav.classList.contains('show')) { openMenu(false); menu.focus(); } });
+addEventListener('click', e => { if (!e.target.closest('.top')) openMenu(false); });
+
+// Screenshot viewer: large enough to read, drag to move around
+const zoom = document.getElementById('zoom'), pan = zoom.querySelector('.pan'), big = pan.appendChild(new Image());
+$('.shot').forEach(a => a.onclick = e => {
+  if (!zoom.showModal || e.ctrlKey || e.metaKey) return;
+  e.preventDefault();
+  const i = a.querySelector('img');
+  big.src = i.currentSrc || i.src; big.alt = i.alt; big.width = i.getAttribute('width'); big.height = i.getAttribute('height');
+  zoom.showModal(); pan.scrollTo((pan.scrollWidth - pan.clientWidth) / 2, 0);
+});
+document.getElementById('zoomX').onclick = () => zoom.close();
+zoom.onclick = e => { if (e.target === zoom || e.target === pan) zoom.close(); };
 root.classList.add('js');
 pick(0);
 }

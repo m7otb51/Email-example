@@ -17,7 +17,8 @@
 <header class="top">
   <div class="container bar">
     <a class="me" href="#top" data-i="name">Mohammed Alotaibi</a>
-    <nav aria-label="Main" data-ia="nav">
+    <button id="menu" type="button" aria-controls="nav" aria-expanded="false" aria-label="Menu" data-ia="menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path class="m1" d="M4 8h16"/><path class="m2" d="M4 16h16"/></svg></button>
+    <nav id="nav" aria-label="Main" data-ia="nav">
       <a href="#work" data-i="nWork">Work</a>
       <a href="#university" data-i="nUni">University</a>
       <a href="#background" data-i="nBack">Background</a>
@@ -167,6 +168,10 @@
     </ul>
   </div>
 </footer>
+<dialog id="zoom" aria-label="Screenshot, full size" data-ia="zoom">
+  <button type="button" class="btn" id="zoomX" data-i="close">Close</button>
+  <div class="pan" tabindex="0"></div>
+</dialog>
 <script src="app.js"></script>
 </body>
 </html>

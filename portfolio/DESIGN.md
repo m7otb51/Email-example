@@ -9,3 +9,4 @@ Full redesign with the Hallmark skill (theme Coral, shape Workbench), at the own
 - **Structure:** hero desk, three Aramco projects each composed differently, university projects, background, one compact contact row. The hero and dashboard viewer fit a 600px-tall laptop viewport. No approval steps or people beyond the owner.
 - **Motion:** the hero sheets settle once, the tab card slides. Off under reduced motion.
 - **Images:** from the owner's presentation and PDF portfolio. Third-party names and one unmasked figure are covered.
+- **Phones:** one 64px bar with a menu, two sheets and the portrait in the hero, tiles that show the whole screenshot, and a viewer that opens any Aramco screenshot at a readable size to drag around.
