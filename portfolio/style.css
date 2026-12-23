@@ -1,6 +1,6 @@
 /* Hallmark · shape: Workbench · genre: modern-minimal · theme: Coral (deal 1/3, seed portfolio-management-information-systems-e6e8·8157476d·2026-12-23·r0) · redesign: full · draw: fd64ac · job: hire
  * hero: Stage · nav: edge-aligned, four real destinations and a language switch · footer: statement · imagery: screenshots 10, the owner's own · signature: the owner's real dashboards laid out as sheets on a daylit desk
- * axes: light/grotesk-sans/warm · posture: restrained · contrast: pass · fold: pass · v2.0.0 */
+ * axes: light/grotesk-sans/cool, the owner asked for softer colours than the theme · posture: restrained · contrast: pass · fold: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: E, two scripts share every line, so sizes and leading are checked in both */
 /* Hallmark · waive 44c · the desk is one group of four sheets whose centre matches the text; the linter measures the front sheet alone · the hero visual is the whole desk of sheets */
 /* Hallmark · reworded "I turn scattered data into dashboards that support decisions." to "I turn scattered data into clear dashboards" · 58 seven words or fewer */
@@ -20,14 +20,14 @@
   --color-error: oklch(52% 0.19 27); --color-success: oklch(50% 0.12 150);
   --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
   --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
-  --color-paper: oklch(97% 0.006 55); --color-paper-2: oklch(94.5% 0.007 55); --color-paper-3: oklch(91.5% 0.009 55);
-  --color-ink: oklch(21% 0.012 38); --color-ink-2: oklch(29% 0.013 40); --color-muted: oklch(47% 0.013 45);
-  --color-rule: oklch(87% 0.009 55); --color-rule-2: oklch(81% 0.011 55);
-  --color-accent: oklch(74% 0.125 30); --color-accent-ink: oklch(21% 0.012 38); --color-accent-2: oklch(54% 0.165 29); --color-focus: oklch(54% 0.17 30);
-  --color-cotton: oklch(98.8% 0.0045 80); --color-desk: oklch(94.3% 0.008 64); --color-print: oklch(23% 0.012 38);
-  --color-board: oklch(22% 0.011 40); --color-board-type: oklch(96.5% 0.006 70); --color-paid: oklch(55.5% 0.15 33);
+  --color-paper: oklch(97% 0.006 215); --color-paper-2: oklch(94.5% 0.010 215); --color-paper-3: oklch(91.5% 0.014 215);
+  --color-ink: oklch(33% 0.030 230); --color-ink-2: oklch(39% 0.032 230); --color-muted: oklch(47% 0.026 228);
+  --color-rule: oklch(87% 0.014 215); --color-rule-2: oklch(83% 0.024 215);
+  --color-accent: oklch(82% 0.070 35); --color-accent-ink: oklch(33% 0.050 35); --color-accent-2: oklch(52% 0.070 220); --color-focus: oklch(50% 0.080 220);
+  --color-cotton: oklch(98.8% 0.004 215); --color-desk: oklch(93.5% 0.014 215); --color-print: oklch(33% 0.030 230);
+  --color-board: oklch(43% 0.055 222); --color-board-type: oklch(98% 0.006 215); --color-paid: oklch(48% 0.095 35);
   --tex-desk: url(assets/felt.svg);
-  --shade: 32% 0.03 50; --lit: 100% 0.005 80; --deep: 7% 0.01 40;
+  --shade: 38% 0.035 230; --lit: 100% 0.004 215; --deep: 20% 0.03 230;
   --font-display: "Hanken Grotesk", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif; --font-body: var(--font-display);
   --radius-card: 8px; --radius-input: 6px; --radius-pill: 999px; --radius-stock: 8px; --rule-hair: 1px;
   --shadow-card: 0 1px 2px oklch(20% 0.01 35 / 0.05);
@@ -36,7 +36,7 @@
   --press-groove: inset 1px 1.5px 2px oklch(var(--shade) / 0.16), inset -1px -1px 0 oklch(var(--lit) / 0.9), 0 0 0 0.5px oklch(var(--shade) / 0.2);
   --tracking-display: -0.03em; --display-weight: 600;
   --text-hero: clamp(2.5rem, 4.6vw, 4.5rem); --text-case: clamp(1.75rem, 2vw + 0.75rem, 2.5rem);
-  --radius-groove: 12px; --color-band: oklch(31% 0.010 65); --color-board-soft: oklch(84% 0.01 60);
+  --radius-groove: 12px; --color-band: oklch(91.5% 0.017 215); --color-board-soft: oklch(43% 0.028 228);
   --cast-sheet: 14px 16px 30px -14px oklch(var(--shade) / 0.32), 2px 3px 8px -2px oklch(var(--shade) / 0.14);
 }
 *, *::before, *::after { box-sizing: border-box; }
@@ -130,10 +130,10 @@ html:not(.js) .tabs { display: none; }
 .note { margin-top: var(--space-md); }
 @media (min-width: 60.01rem) { .js .note { margin-inline-start: calc((100% - var(--gap-columns)) / 4 + var(--gap-columns)); } }
 
-.board { margin-top: var(--section-gap); padding-block: var(--section-gap-s); background: var(--color-band); color: var(--color-board-type); }
+.board { margin-top: var(--section-gap); padding-block: var(--space-2xl) var(--space-3xl); background: var(--color-band); color: var(--color-ink); }
 .board header p, .board .tools, .board dd { color: var(--color-board-soft); }
-.board .field { display: grid; grid-template-columns: minmax(0, 9fr) minmax(0, 3fr); gap: var(--gap-columns); align-items: center; }
-.board :focus-visible { outline-color: var(--color-accent); }
+.board .field { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: var(--space-2xl); align-items: center; margin-top: var(--space-xl); }
+@media (min-width: 60.01rem) { .board { scroll-margin-top: 0; } .board .field { grid-template-columns: min(100% - 330px, max(520px, (100svh - 290px) * 1.8)) minmax(0, 1fr); } }
 .board dl { display: grid; gap: var(--space-xl); }
 dt { font-weight: 600; font-size: var(--text-lg); line-height: 1.35; }
 .board dd { margin-top: var(--space-2xs); }
