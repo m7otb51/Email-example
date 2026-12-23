@@ -3,145 +3,122 @@
 <head>
 <meta charset="utf-8">
 <title>Mohammed Alotaibi, BI and business analysis</title>
-<meta name="claude:search" content="Portfolio website of Mohammed Ayed Alotaibi, a Management Information Systems student. Shows Power BI dashboards, a leave planning prototype and automation projects behind the wooden bay windows of an illustrated Jeddah building. English and Arabic.">
+<meta name="claude:search" content="Portfolio website of Mohammed Ayed Alotaibi, a Management Information Systems student. Shows Power BI dashboards, a leave planning prototype and automation projects in a calm, light layout. English and Arabic.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Mohammed Ayed Alotaibi, MIS student and CAPM holder. Power BI dashboards, business analysis and automation from Saudi Aramco and King Abdulaziz University.">
-<meta name="theme-color" content="#f7b9c0">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-<link rel="preload" href="assets/fonts/reem-kufi-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/readex-pro-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <a class="skip" href="#work" data-i="skip">Skip to the projects</a>
 
 <header class="top">
-  <nav aria-label="Main" data-ia="nav">
-    <a href="#work" data-i="nWork">Work</a>
-    <a href="#university" data-i="nUni">University</a>
-    <a href="#background" data-i="nBack">Background</a>
-    <a href="#contact" data-i="nContact">Contact</a>
-  </nav>
-  <button id="lang" type="button" lang="ar">العربية</button>
+  <div class="wrap">
+    <a class="me" href="#top" data-i="name">Mohammed Alotaibi</a>
+    <nav aria-label="Main" data-ia="nav">
+      <a href="#work" data-i="nWork">Work</a>
+      <a href="#university" data-i="nUni">University</a>
+      <a href="#background" data-i="nBack">Background</a>
+      <a href="#contact" data-i="nContact">Contact</a>
+    </nav>
+    <button id="lang" type="button" lang="ar">العربية</button>
+  </div>
 </header>
 
-<main>
-<section class="hero" aria-labelledby="name">
+<main id="top">
+<section class="hero wrap" aria-labelledby="name">
   <div class="intro">
-    <h1 id="name" data-i="name">Mohammed Alotaibi</h1>
-    <div class="pitch">
-      <p data-i="pitch">I turn scattered data and stakeholder requirements into dashboards that support management decisions. MIS student, CAPM holder, trained at Saudi Aramco.</p>
-      <p class="acts">
-        <a class="btn" href="#contact" data-i="aContact">Contact me</a>
-        <a class="btn quiet" href="Mohammed-Alotaibi-CV.pdf" data-i="aCv">Read my CV (PDF)</a>
-      </p>
+    <h1 id="name" data-i="hero">I turn scattered data into dashboards that support decisions.</h1>
+    <div>
+      <p data-i="pitch">I’m Mohammed Alotaibi, a Management Information Systems student and CAPM holder. I trained in business intelligence and business analysis at Saudi Aramco.</p>
+      <p class="acts"><a class="btn" href="#contact" data-i="aContact">Contact me</a><a class="btn quiet" href="Mohammed-Alotaibi-CV.pdf" data-i="aCv">Read my CV (PDF)</a></p>
     </div>
   </div>
-
-  <div class="facade">
-    <div class="wall">
-      <a class="roshan r1" href="#rasd">
-        <span class="crown"></span>
-        <span class="open"><img src="assets/win-rasd.webp" alt=""><i></i><i></i></span>
-        <span class="plate" data-i="wRasd">Management dashboard</span><span class="screen"></span><span class="foot"></span>
-      </a>
-      <a class="roshan r2" href="#kpi">
-        <span class="crown"></span>
-        <span class="open"><img src="assets/win-kpi.webp" alt=""><i></i><i></i></span>
-        <span class="plate" data-i="wKpi">KPI monitor</span><span class="screen"></span><span class="foot"></span>
-      </a>
-      <a class="roshan r3 me" href="#background">
-        <span class="crown"></span>
-        <span class="open"><img src="assets/portrait.webp" alt="Portrait of Mohammed Alotaibi" data-alt="altMe" width="385" height="317"><i></i><i></i></span>
-        <span class="plate" data-i="wMe">About me</span><span class="screen"></span><span class="foot"></span>
-      </a>
-      <a class="roshan r4" href="#leave">
-        <span class="crown"></span>
-        <span class="open"><img src="assets/win-leave.webp" alt=""><i></i><i></i></span>
-        <span class="plate" data-i="wLeave">Leave planner</span><span class="screen"></span><span class="foot"></span>
-      </a>
-      <a class="roshan r5" href="#university">
-        <span class="crown"></span>
-        <span class="open"><img src="assets/win-club.webp" alt=""><i></i><i></i></span>
-        <span class="plate" data-i="wClub">Student club systems</span><span class="screen"></span><span class="foot"></span>
-      </a>
-    </div>
+  <div class="stage">
+    <img class="face" src="assets/portrait.webp" width="385" height="317" alt="Portrait of Mohammed Alotaibi" data-alt="altMe">
+    <a class="peek" href="#rasd"><img src="assets/budget.webp" width="1400" height="794" alt="Budget tracking page comparing materials and services" data-alt="al1"></a>
   </div>
 </section>
 
-<section id="work" class="rasd wrap">
-  <div class="lead" id="rasd">
-    <h2 data-i="rT">One dashboard for a whole department</h2>
-    <p data-i="rP">For Saudi Aramco’s Research &amp; Analytical Services Department, I worked with the team to bring departmental reports into one Power BI environment with three sections: Operation, Business/Strategy and Administration. I worked on data preparation, data modeling, DAX and requirements gathering.</p>
+<section id="work" class="work wrap">
+  <div class="open">
+    <h2 data-i="wT">Work at Saudi Aramco</h2>
+    <p data-i="wP">Three projects from my cooperative training in the Digital Solutions Support Unit, 18 June to 13 December 2026.</p>
   </div>
 
-  <div class="viewer">
-    <div class="tabs" role="tablist" aria-label="Dashboard pages" data-ia="tabs">
+  <article class="case" id="rasd">
+    <header>
+      <h3 data-i="rT">One dashboard for a whole department</h3>
+      <div><p data-i="rP">With the team, I brought the reports of the Research &amp; Analytical Services Department into one Power BI environment with three sections: Operation, Business/Strategy and Administration. I worked on data preparation, data modeling, DAX and requirements gathering.</p><p class="tools">Power BI, DAX, Power Query, Excel, SharePoint</p></div>
+    </header>
+    <div class="field">
+      <div class="tabs" role="tablist" aria-label="Dashboard pages" data-ia="tabs">
       <button role="tab" id="t0" aria-controls="p0" aria-selected="true" data-i="t0">Overview</button>
       <button role="tab" id="t1" aria-controls="p1" aria-selected="false" tabindex="-1" data-i="t1">Budget</button>
       <button role="tab" id="t2" aria-controls="p2" aria-selected="false" tabindex="-1" data-i="t2">Safety</button>
       <button role="tab" id="t3" aria-controls="p3" aria-selected="false" tabindex="-1" data-i="t3">Helpdesk</button>
       <button role="tab" id="t4" aria-controls="p4" aria-selected="false" tabindex="-1" data-i="t4">Services</button>
       <button role="tab" id="t5" aria-controls="p5" aria-selected="false" tabindex="-1" data-i="t5">Car sharing</button>
+      </div>
+      <div class="panes">
+        <article role="tabpanel" id="p0" aria-labelledby="t0"><a class="shot" href="assets/rasd-operation.webp"><img src="assets/rasd-operation.webp" width="1400" height="778" alt="Operation page with four pie charts for safety, helpdesk, car sharing and services" data-alt="al0"></a><p data-i="p0">The Operation page summarizes safety, helpdesk, car sharing and services, and each button opens the full report. I worked on the overall structure and the final enhancements.</p></article>
+        <article role="tabpanel" id="p1" aria-labelledby="t1"><a class="shot" href="assets/budget.webp"><img loading="lazy" src="assets/budget.webp" width="1400" height="794" alt="Budget tracking page comparing materials and services" data-alt="al1"></a><p data-i="p1">I prepared data from Excel and SharePoint, related the tables, and wrote DAX that sorts every amount into paid, committed, remaining or planned.</p></article>
+        <article role="tabpanel" id="p2" aria-labelledby="t2"><a class="shot" href="assets/safety.webp"><img loading="lazy" src="assets/safety.webp" width="1400" height="633" alt="Safety performance page with incident status, type and unit charts" data-alt="al2"></a><p data-i="p2">My DAX compares each incident’s due date with its completion date and labels it completed on time, completed late, on track or delayed.</p></article>
+        <article role="tabpanel" id="p3" aria-labelledby="t3"><a class="shot" href="assets/helpdesk.webp"><img loading="lazy" src="assets/helpdesk.webp" width="1400" height="659" alt="Helpdesk summary page with requests by building and organization" data-alt="al3"></a><p data-i="p3">The organization field had been typed by hand, with different abbreviations and spellings. Most of my work was cleaning it so requests could be counted by organization.</p></article>
+        <article role="tabpanel" id="p4" aria-labelledby="t4"><a class="shot" href="assets/services.webp"><img loading="lazy" src="assets/services.webp" width="1400" height="724" alt="Services page with requests by unit, satisfaction and state" data-alt="al4"></a><p data-i="p4">I mapped assignment groups to units so requests could be reported per unit, then updated the layout, filters and department classifications after review.</p></article>
+        <article role="tabpanel" id="p5" aria-labelledby="t5"><a class="shot" href="assets/carsharing.webp"><img loading="lazy" src="assets/carsharing.webp" width="1400" height="655" alt="Car sharing page with bookings and utilization by organization" data-alt="al5"></a><p data-i="p5">I used DAX to show RASD and R&amp;D separately and group everyone else under Others, and worked on formatting and navigation.</p></article>
+      </div>
     </div>
-    <div class="panes">
-      <article role="tabpanel" id="p0" aria-labelledby="t0"><a class="frame" href="assets/rasd-operation.webp"><img src="assets/rasd-operation.webp" width="1400" height="778" alt="Operation page with four pie charts for safety, helpdesk, car sharing and services" data-alt="al0"></a><p data-i="p0">The Operation page summarizes safety, helpdesk, car sharing and services, and each button opens the full report. I worked on the overall structure and the final enhancements.</p></article>
-      <article role="tabpanel" id="p1" aria-labelledby="t1"><a class="frame" href="assets/budget.webp"><img loading="lazy" src="assets/budget.webp" width="1400" height="794" alt="Budget tracking page comparing materials and services" data-alt="al1"></a><p data-i="p1">I prepared data from Excel and SharePoint, related the tables, and wrote DAX that sorts every amount into paid, committed, remaining or planned.</p></article>
-      <article role="tabpanel" id="p2" aria-labelledby="t2"><a class="frame" href="assets/safety.webp"><img loading="lazy" src="assets/safety.webp" width="1400" height="633" alt="Safety performance page with incident status, type and unit charts" data-alt="al2"></a><p data-i="p2">My DAX compares each incident’s due date with its completion date and labels it completed on time, completed late, on track or delayed.</p></article>
-      <article role="tabpanel" id="p3" aria-labelledby="t3"><a class="frame" href="assets/helpdesk.webp"><img loading="lazy" src="assets/helpdesk.webp" width="1400" height="659" alt="Helpdesk summary page with requests by building and organization" data-alt="al3"></a><p data-i="p3">The organization field had been typed by hand, with different abbreviations and spellings. Most of my work was cleaning it so requests could be counted by organization.</p></article>
-      <article role="tabpanel" id="p4" aria-labelledby="t4"><a class="frame" href="assets/services.webp"><img loading="lazy" src="assets/services.webp" width="1400" height="724" alt="Services page with requests by unit, satisfaction and state" data-alt="al4"></a><p data-i="p4">I mapped assignment groups to units so requests could be reported per unit, then updated the layout, filters and department classifications after review.</p></article>
-      <article role="tabpanel" id="p5" aria-labelledby="t5"><a class="frame" href="assets/carsharing.webp"><img loading="lazy" src="assets/carsharing.webp" width="1400" height="655" alt="Car sharing page with bookings and utilization by organization" data-alt="al5"></a><p data-i="p5">I used DAX to show RASD and R&amp;D separately and group everyone else under Others, and worked on formatting and navigation.</p></article>
-    </div>
-  </div>
-  <p class="note" data-i="mask">Figures in the Aramco screenshots are masked. Select a screenshot to open it full size.</p>
-
-  <div class="path">
-    <h3 data-i="dT">From first version to final delivery</h3>
-    <ol>
+    <p class="note" data-i="mask">Figures in the Aramco screenshots are masked. Select a screenshot to open it full size.</p>
+    <h4 data-i="dT">From first version to final delivery</h4>
+    <ol class="steps">
       <li data-i="d1"><b>Presented</b> the first version to the Director</li>
       <li data-i="d2"><b>Approved</b> by the Director</li>
       <li data-i="d3"><b>Collected</b> further requirements from unit supervisors</li>
       <li data-i="d4"><b>Expanded</b> the structure and added pages</li>
       <li data-i="d5"><b>Completed</b> the final version with the team</li>
     </ol>
-  </div>
-</section>
+  </article>
 
-<section id="kpi" class="kpi">
-  <div class="wrap">
-    <a class="frame" href="assets/kpi.webp"><img loading="lazy" src="assets/kpi.webp" width="1400" height="797" alt="DSSU KPI Performance Monitor for 2026, year to date" data-alt="alK"></a>
-    <div class="say">
-      <h2 data-i="kT">Every KPI answers to one date filter</h2>
-      <p data-i="kP">The Digital Solutions Support Unit kept its KPI data in several Excel and SharePoint sources. I built one Power BI page that shows each KPI against its target.</p>
+  <article class="case" id="kpi">
+    <header>
+      <h3 data-i="kT">Every KPI answers to one date filter</h3>
+      <div><p data-i="kP">The Digital Solutions Support Unit kept its KPI data in several Excel and SharePoint sources. I built one Power BI page that shows each KPI against its target.</p><p class="tools">Power BI, DAX, Power Query, Excel, SharePoint</p></div>
+    </header>
+    <div class="field split">
+      <a class="shot" href="assets/kpi.webp"><img loading="lazy" src="assets/kpi.webp" width="1400" height="797" alt="DSSU KPI Performance Monitor for 2026, year to date" data-alt="alK"></a>
       <dl>
         <div><dt data-i="k1">One date structure</dt><dd data-i="k1b">A single Year and Quarter choice filters every KPI on the page.</dd></div>
         <div><dt data-i="k2">Clear targets</dt><dd data-i="k2b">Green when the target is achieved, red when it is not.</dd></div>
         <div><dt data-i="k3">A title that keeps up</dt><dd data-i="k3b">SELECTEDVALUE writes the chosen period into the title, or YTD for all quarters.</dd></div>
       </dl>
     </div>
-  </div>
-</section>
+  </article>
 
-<section id="leave" class="leave">
-  <div class="wrap">
-    <div class="lead">
-      <h2 data-i="lT">Catch the leave conflict before it is submitted</h2>
-      <p data-i="lP">Leave requests go through SAP, but overlaps and coverage were settled by talking. I analyzed the process, wrote the requirements and proposed a planning application that leaves the SAP process as it is. After feedback, I built it as an interactive Figma prototype.</p>
+  <article class="case" id="leave">
+    <header>
+      <h3 data-i="lT">Catch the leave conflict before it is submitted</h3>
+      <div><p data-i="lP">Leave requests go through SAP, but overlaps and coverage were settled by talking. I analyzed the process, wrote the requirements and proposed a planning application that leaves the SAP process as it is. After feedback, I built it as an interactive Figma prototype.</p><p class="tools" data-i="lTools">Business analysis, requirements, Figma</p></div>
+    </header>
+    <div class="field split even">
+      <div class="demo">
+        <h4 id="demoT" data-i="qT">Try the conflict check</h4>
+        <p data-i="qP">Pick the first day of a three-day leave.</p>
+        <div class="days" id="days" role="group" aria-labelledby="demoT"></div>
+        <p class="key"><span class="k mine" data-i="kMine">Your leave</span><span class="k team" data-i="kTeam">Colleague on leave</span></p>
+        <p class="verdict" id="verdict" role="status"></p>
+        <p class="small" data-i="qN">A small illustration of the rule, with sample dates.</p>
+      </div>
+      <a class="shot" href="assets/leave.webp"><img loading="lazy" src="assets/leave.webp" width="1400" height="1321" alt="Figma prototype screens for supervisors and employees, connected by flow lines" data-alt="alL"></a>
     </div>
-    <div class="demo">
-      <h3 id="demoT" data-i="qT">Try the conflict check</h3>
-      <p data-i="qP">Pick the first day of a three-day leave.</p>
-      <div class="days" id="days" role="group" aria-labelledby="demoT"></div>
-      <p class="key"><span class="k mine" data-i="kMine">Your leave</span><span class="k team" data-i="kTeam">Colleague on leave</span></p>
-      <p class="verdict" id="verdict" role="status"></p>
-      <p class="small" data-i="qN">A small illustration of the rule, with sample dates.</p>
-    </div>
-    <a class="frame" href="assets/leave.webp"><img loading="lazy" src="assets/leave.webp" width="1400" height="1321" alt="Figma prototype screens for supervisors and employees, connected by flow lines" data-alt="alL"></a>
-    <dl class="roles">
+    <dl class="three">
       <div><dt data-i="o1">Employee</dt><dd data-i="o1b">Plans personal leave, sees colleagues’ schedules, and can continue after a warning.</dd></div>
       <div><dt data-i="o2">Supervisor</dt><dd data-i="o2b">Sees the conflict, then decides based on availability and coverage in the unit.</dd></div>
       <div><dt data-i="o3">Manager</dt><dd data-i="o3b">Follows leave plans across the division with view-only access.</dd></div>
     </dl>
-  </div>
+  </article>
 </section>
 
 <section id="university" class="uni wrap">
@@ -164,8 +141,7 @@
   </article>
 </section>
 
-<section id="background" class="back">
-  <div class="wrap">
+<section id="background" class="back wrap">
     <h2 data-i="bT">Background</h2>
     <div class="cols">
       <div>
@@ -194,18 +170,16 @@
         </dl>
       </div>
     </div>
-  </div>
-</section>
+  </section>
 </main>
 
-<footer id="contact" class="night">
-  <div class="wrap">
+<footer id="contact" class="wrap">
+  <div class="end">
     <h2 data-i="cT">Hiring for BI or business analysis?</h2>
     <p data-i="cP">I’m in Jeddah and open to relocation. Email is the quickest way to reach me.</p>
     <a class="mailto" href="mailto:mohammad@alotaibi.sa" dir="ltr">mohammad@alotaibi.sa</a>
     <p class="more"><a href="tel:+966500117187" dir="ltr">+966 50 011 7187</a><a href="https://www.linkedin.com/in/mohammad-alotaibi-capm%C2%AE-911784308">LinkedIn</a><a href="Mohammed-Alotaibi-CV.pdf" data-i="aCv">Read my CV (PDF)</a></p>
   </div>
-  <div class="facade dark" aria-hidden="true"><div class="wall"><span class="lit"></span><span class="lit off"></span><span class="lit"></span><span class="lit"></span><span class="lit off"></span><span class="lit"></span><span class="lit off"></span></div></div>
 </footer>
 <script src="app.js"></script>
 </body>

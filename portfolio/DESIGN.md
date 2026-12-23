@@ -1,10 +1,10 @@
-# Design: the roshan facade
+# Design: calm and modern
 
-The page is a Jeddah (Al-Balad) building. Projects sit behind roshan bay windows whose shutters open once on load.
+Replaced the first roshan-facade direction at the owner's request: calmer colors, smoother, clearer structure, no borders or ornament.
 
-- **Color:** sky pink `#f7b9c0`, woodwork green `#0c5a46` / `#073d30`, lamp yellow `#ffd84d`, white plaster, ink `#08281f`. Sections are full-width fields of these colors.
-- **Type:** Reem Kufi for display, Readex Pro for text; both cover Latin and Arabic. In Arabic, Reem Kufi is used only for h1 and h2.
-- **Components:** roshan window (crown, opening, plate, lattice, foot), timber screenshot frame, stepped parapet, diamond-node path.
-- **Motion:** the shutters are the only authored motion; off under reduced motion.
-- **Origin:** direction chosen by hand; Impeccable's concept roll was not run (seed: none, unavailable).
-- **Images:** screenshots and photo come from the owner's presentation and PDF portfolio. Third-party names and one unmasked figure are covered.
+- **Color:** white ground, mist `#edf3f5` fields, deep blue-green `#234b5a` for actions and the contact panel, ink `#16292f`, secondary text `#4c626a`. Rose appears only for a leave conflict.
+- **Type:** Readex Pro for everything, Latin and Arabic.
+- **Shape:** no borders. Grouping comes from soft fields (28px radius) and space.
+- **Structure:** hero, three Aramco case studies in one repeated order (summary, screen, details), university projects, background, contact.
+- **Motion:** sliding tab highlight, page crossfade, eased hovers, one hero entrance. Off under reduced motion.
+- **Images:** from the owner's presentation and PDF portfolio. Third-party names and one unmasked figure are covered.

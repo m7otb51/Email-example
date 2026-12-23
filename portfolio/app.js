@@ -2,11 +2,13 @@
 const ar = {
 skip:'انتقل إلى المشاريع',nav:'الرئيسية',nWork:'المشاريع',nUni:'الجامعة',nBack:'الخلفية',nContact:'التواصل',
 name:'محمد العتيبي',
-pitch:'أحوّل البيانات المتفرقة ومتطلبات أصحاب المصلحة إلى لوحات تدعم قرارات الإدارة. طالب نظم معلومات إدارية، حاصل على شهادة CAPM، وتدربت في أرامكو السعودية.',
+hero:'أحوّل البيانات المتفرقة إلى لوحات تدعم القرار.',
+pitch:'أنا محمد العتيبي، طالب نظم معلومات إدارية وحاصل على شهادة CAPM. تدربت على ذكاء الأعمال وتحليل الأعمال في أرامكو السعودية.',
+wT:'عملي في أرامكو السعودية',wP:'ثلاثة مشاريع من تدريبي التعاوني في وحدة دعم الحلول الرقمية، من 18 يونيو إلى 13 ديسمبر 2026.',lTools:'تحليل الأعمال، المتطلبات، Figma',
 aContact:'تواصل معي',aCv:'اقرأ سيرتي الذاتية (PDF)',
-wRasd:'لوحة الإدارة',wKpi:'مؤشرات الأداء',wMe:'عنّي',wLeave:'تخطيط الإجازات',wClub:'أنظمة النادي الطلابي',altMe:'صورة محمد العتيبي',
+altMe:'صورة محمد العتيبي',
 rT:'لوحة واحدة لإدارة كاملة',
-rP:'عملت مع الفريق على جمع تقارير إدارة خدمات الأبحاث والتحاليل في أرامكو السعودية في بيئة Power BI واحدة من ثلاثة أقسام: العمليات، والأعمال والاستراتيجية، والشؤون الإدارية. وشمل دوري تجهيز البيانات ونمذجتها، وكتابة DAX، وجمع المتطلبات.',
+rP:'عملت مع الفريق على جمع تقارير إدارة خدمات الأبحاث والتحاليل في بيئة Power BI واحدة من ثلاثة أقسام: العمليات، والأعمال والاستراتيجية، والشؤون الإدارية. وشمل دوري تجهيز البيانات ونمذجتها، وكتابة DAX، وجمع المتطلبات.',
 tabs:'صفحات اللوحة',t0:'نظرة عامة',t1:'الميزانية',t2:'السلامة',t3:'الدعم الفني',t4:'الخدمات',t5:'مشاركة السيارات',
 p0:'تلخّص صفحة العمليات السلامة والدعم الفني ومشاركة السيارات والخدمات، ويفتح كل زر التقرير الكامل. عملت على الهيكل العام والتحسينات النهائية.',
 p1:'جهّزت البيانات من Excel وSharePoint، وربطت الجداول، وكتبت DAX يصنّف كل مبلغ إلى مدفوع أو ملتزم به أو متبقٍ أو مخطط له.',
@@ -84,7 +86,7 @@ function setLang(l) {
   drawDays();
 }
 document.getElementById('lang').onclick = () => {
-  setLang(lang === 'ar' ? 'en' : 'ar');
+  setLang(lang === 'ar' ? 'en' : 'ar'); slide();
   try { localStorage.setItem('lang', lang); } catch {}
 };
 let saved = new URLSearchParams(location.search).get('lang');
@@ -92,13 +94,21 @@ try { saved ||= localStorage.getItem('lang'); } catch {}
 setLang(saved === 'ar' ? 'ar' : 'en');
 
 // Dashboard tabs
-const tabs = $('[role=tab]');
+const tabs = $('[role=tab]'), list = document.querySelector('.tabs');
+function slide() {
+  const t = tabs.find(t => t.getAttribute('aria-selected') === 'true');
+  if (!t) return;
+  for (const [k, v] of [['x', t.offsetLeft], ['y', t.offsetTop], ['w', t.offsetWidth], ['h', t.offsetHeight]]) list.style.setProperty('--' + k, v + 'px');
+}
+addEventListener('resize', slide);
+document.fonts?.ready.then(slide);
 function pick(i, focus) {
   tabs.forEach((t, n) => {
     t.setAttribute('aria-selected', n === i); t.tabIndex = n === i ? 0 : -1;
     document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i;
   });
-  if (focus) { tabs[i].focus(); }
+  slide();
+  if (focus) tabs[i].focus();
 }
 tabs.forEach((t, i) => {
   t.onclick = () => pick(i);
@@ -108,6 +118,12 @@ tabs.forEach((t, i) => {
     if (to !== undefined) { e.preventDefault(); pick(to, true); }
   };
 });
+const links = $('.top nav a');
+const spy = new IntersectionObserver(es => es.forEach(e => {
+  const a = links.find(a => a.hash === '#' + e.target.id);
+  if (e.isIntersecting) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+}), {rootMargin: '-45% 0px -54% 0px'});
+links.forEach(a => spy.observe(document.querySelector(a.hash)));
 root.classList.add('js');
 pick(0);
 }
