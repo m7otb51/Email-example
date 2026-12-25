@@ -41,12 +41,17 @@ function after(before) {
   const s = game.state;
   if (s.record.tricks.length && before.phase === 'play') {
     const n = before.record.tricks.length - 1, t = s.record.tricks[n];
-    if (t?.plays.length === 4 && before.record.tricks[n].plays.length === 3) showing = { trick: n, until: Date.now() + 1500 };
+    if (t?.plays.length === 4 && before.record.tricks[n].plays.length === 3) showing = { trick: n, until: Date.now() + 1900 };
   }
   if (s.phase === 'await_deal' && before.phase !== 'await_deal') { toast('توزيعة جديدة'); showing = null; }
   if (s.phase === 'last_window' && before.phase === 'play') lastWindow = Date.now() + 8000;
   if (before.phase === 'compare' && s.phase === 'play' && s.projectTeam !== null) toast(s.projectTeam === 0 ? 'مشروعكم أعلى' : 'مشروعهم أعلى');
   if (s.phase === 'play' && before.phase !== 'play' && !s.record.tricks[0].plays.length && before.phase !== 'decision') bubbles.clear();
+  if (s.contract && !before.contract) {
+    // أهم معلومة في اليد: صن أو حكم. وأوضحها إذا طلبت حكم وصارت صن
+    const c = s.contract, mineLost = c.mode === 'sun' && c.buyer !== ME && s.bids.some(b => b.seat === ME && b.call === 'hokm');
+    toast(mineLost ? `${WHO[c.buyer]} أخذها صن فوق حكمك. ما فيه حكم` : c.mode === 'sun' ? `اللعب صن، المشتري ${WHO[c.buyer]}` : `اللعب حكم ${SUIT[c.trump]}، المشتري ${WHO[c.buyer]}`, 3200);
+  }
   save(); render(); schedule();
 }
 function announce(seat, a, before) {
@@ -154,7 +159,7 @@ function render() {
     }
     if (e.classList.contains('drag')) continue;
     e.style.width = `${l.w}px`; e.style.height = `${l.w * 1.4}px`; e.style.zIndex = l.z; move(e, l.x, l.y, l.r, l.w);
-    e.classList.toggle('mine', !!l.mine); e.classList.toggle('pick', !!revealing && sel.has(l.card));
+    e.classList.toggle('mine', !!l.mine); e.classList.toggle('pick', (revealing !== null && sel.has(l.card)) || (!!showing && T[showing.trick].plays.some(p => p.card === l.card && p.seat === T[showing.trick].winner)));
     if (l.card) { e.setAttribute('aria-label', name(l.card)); if (!l.mine) { e.setAttribute('role', 'img'); e.tabIndex = -1; } }
   }
   plates(v); bar(v); actions(v);
@@ -180,9 +185,9 @@ function bar(v) {
   $('us').textContent = v.scores[0]; $('them').textContent = v.scores[1];
   const d = $('deal'), c = v.contract; d.replaceChildren();
   if (!c) { if (v.phase !== 'await_deal') d.append(`الموزع ${WHO[v.dealer]}`); return; }
-  if (c.trump) d.append(el('img', { src: suitImg(c.trump), alt: SUIT[c.trump] }), 'حكم'); else d.append(c.ashkal ? 'أشكل' : 'صن');
+  if (c.trump) d.append(el('img', { src: suitImg(c.trump), alt: '' }), `حكم ${SUIT[c.trump]}`); else d.append(c.ashkal ? 'أشكل' : 'صن');
   if (v.level > 1) d.append(' ' + RAISE[v.level] + (v.locked ? ' مقفول' : ''));
-  d.append(el('small', { textContent: WHO[c.buyer] }));
+  else d.append(el('small', { textContent: WHO[c.buyer] }));
 }
 const btn = (text, fn, cls = '', suit) => { const b = el('button', { className: `btn ${cls}`, onclick: fn }, suit ? el('img', { src: suitImg(suit), alt: '' }) : null, text); if (cls.includes('toggle')) b.setAttribute('aria-pressed', cls.includes('on')); return b; };
 function actions(v) {
@@ -209,7 +214,8 @@ function actions(v) {
       btn('افرش', () => { const cards = [...sel], n = revealing; if (cards.length < 3) return toast('المشروع ثلاث أوراق وأكثر'); if (send(ME, { type: 'reveal', declaration: n, cards })) { revealing = null; sel.clear(); render(); } }, 'main'));
   } else if (v.phase === 'play' || v.phase === 'last_window') {
     const T = v.record.tricks, t = T.length - 1, cur = T[t].plays, played = cur.some(p => p.seat === ME);
-    if (v.phase === 'last_window' && !showing) hint(`الحساب بعد ${Math.max(0, Math.ceil((lastWindow - Date.now()) / 1000))}`);
+    if (showing) { const w = T[showing.trick].winner; hint(w === ME ? 'أخذتها أنت' : `أخذها ${WHO[w]}`); }
+    else if (v.phase === 'last_window') hint(`الحساب بعد ${Math.max(0, Math.ceil((lastWindow - Date.now()) / 1000))}`);
     else if (mine) hint('دورك');
     if (v.phase === 'play') {
       if (t === 0 && !played) out.push(btn('مشروع', projectSheet));
@@ -351,13 +357,15 @@ function helpSheet() {
     'لعب الورقة: المسها مرتين، أو اسحبها لفوق. اسحبها يمين أو يسار ترتّب يدك.',
     'الطاولة ما تمنعك من الغلط وما تنبهك. إذا قطعت ومعك النوع، يقدر الخصم يقيّد عليك.',
     'إذا شفت مخالفة اضغط «قيد»، وحدد اللاعب والمخالفة ورقم الأكلة. القيد الغلط ينقلب عليكم.',
+    'الترتيب في الصن من الأقوى: إكة، عشرة، شايب، بنت، ولد، تسعة، ثمانية، سبعة.',
+    'الترتيب في نوع الحكم: ولد، تسعة، إكة، عشرة، شايب، بنت، ثمانية، سبعة. بقية الأنواع على ترتيب الصن، وأي ورقة حكم تاكلها.',
     'المشروع: أعلنه في الأكلة الأولى قبل ورقتك، وافرشه بنفسك في الثانية قبل ورقتك. ما ينحسب إذا نسيته.',
     'البلوت: اضغط «بلوت» ثم نزّل الورقة الثانية من الشايب والبنت.',
     'الإيكة: اضغط «إيكة» وأنت تفتح بأكبر ورقة باقية من نوعها، في الحكم فقط.',
     'أول فريق يوصل 152 ياخذ الصكة.'].map(t => el('li', { textContent: t }))), row(btn('فهمت', closeSheet, 'main'))));
 }
 let toastTimer = 0;
-function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => e.classList.remove('show'), 2000); }
+function toast(t, ms = 2000) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => e.classList.remove('show'), ms); }
 
 // ───────── التشغيل
 function reset() { for (const e of els.values()) e.remove(); els.clear(); $('cards').replaceChildren(); bubbles.clear(); order = []; sel.clear(); showing = revealing = bench = null; armed = { akka: false, baloot: false }; }
