@@ -1,4 +1,4 @@
-import { Session, canClaim, categoriesFor, claimKey, SLIP_RATE, SUITS, ashkalEligible, decideBot, randomDealer, revealLimit, shuffledDeck, strength, suitOf, teamOf, view, waiting, withSlip } from './engine/index.js';
+import { Session, canClaim, categoriesFor, claimKey, judge, SLIP_RATE, SUITS, ashkalEligible, decideBot, randomDealer, revealLimit, shuffledDeck, strength, suitOf, teamOf, view, waiting, withSlip } from './engine/index.js';
 import { back, face, pip, uri } from './faces.js';
 import { paintCarpet } from './carpet.js';
 import { tea } from './scene.js';
@@ -15,7 +15,7 @@ const art = new Map(), img = c => art.get(c) ?? art.set(c, uri(c === 'back' ? ba
 const suitImg = s => uri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${pip(s, 50, 50, 100)}</svg>`);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k !== null && k !== undefined)); return e; };
 
-let game = null, cfg = { level: 'intermediate', slips: true }, order = [], sel = new Set(), armed = { akka: false, baloot: false };
+let game = null, cfg = { level: 'intermediate', slips: true, cheat: false }, order = [], sel = new Set(), armed = { akka: false, baloot: false };
 let showing = null, revealing = null, timer = 0, sheetOpen = false, idSeq = 0, lastWindow = 0;
 const bubbles = new Map(), els = new Map();
 
@@ -24,7 +24,7 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify({ cfg, dealer: 
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (!d) return;
-    if (LEVEL[d.cfg?.level]) cfg = { level: d.cfg.level, slips: d.cfg.slips !== false };
+    if (LEVEL[d.cfg?.level]) cfg = { level: d.cfg.level, slips: d.cfg.slips !== false, cheat: d.cfg.cheat === true };
     if (d.log?.length) { const g = Session.replay(d.dealer, {}, d.log); if (g.state.phase !== 'match_end') { game = g; idSeq = d.log.length; } }
   } catch { game = null; }
 }
@@ -53,6 +53,7 @@ function after(before) {
     const c = s.contract, mineLost = c.mode === 'sun' && c.buyer !== ME && s.bids.some(b => b.seat === ME && b.call === 'hokm');
     toast(mineLost ? `${WHO[c.buyer]} أخذها صن فوق حكمك. ما فيه حكم` : c.mode === 'sun' ? `اللعب صن، المشتري ${WHO[c.buyer]}` : `اللعب حكم ${SUIT[c.trump]}، المشتري ${WHO[c.buyer]}`, 3200);
   }
+  if (cfg.cheat) { const old = new Set(violations(before).map(claimKey)), fresh = violations(s).filter(c => !old.has(claimKey(c))); if (fresh.length) toast(fresh.map(caught).join('، '), 4500); }
   save(); render(); schedule();
 }
 function announce(seat, a, before) {
@@ -120,6 +121,11 @@ function layout(v) {
   // أوراق الخصوم والخوي من ظهرها
   for (const seat of [1, 2, 3]) {
     const [fx, fy, fr] = fanAt(seat), n = v.counts[seat], w = G.side;
+    if (cfg.cheat) {
+      const r = seat === 2 ? 0 : fr, a = (r * Math.PI) / 180, W = w * 1.2, inset = seat === 1 ? -14 : seat === 3 ? 14 : 0;
+      sorted(game.state.hands[seat]).forEach((c, i) => { const along = (i - (n - 1) / 2) * Math.min(20, 136 / n); put('o' + c, c, fx + inset + Math.cos(a) * along, fy + (seat === 2 ? 14 : 0) + Math.sin(a) * along, W, r, 5 + i, { from: [G.cx, G.cy, 0] }); });
+      continue;
+    }
     for (let i = 0; i < n; i++) {
       const m = i - (n - 1) / 2, a = (fr * Math.PI) / 180, along = m * Math.min(15, 96 / n);
       put(`b${seat}${i}`, null, fx + Math.cos(a) * along, fy + Math.sin(a) * along, w, fr + m * 4, 5 + i, { from: [G.cx, G.cy, 0] });
@@ -169,7 +175,7 @@ function render() {
 function plates(v) {
   const box = $('plates'), wait = waiting(game.state); box.replaceChildren();
   for (const seat of [0, 1, 2, 3]) {
-    const [x, y] = seat === ME ? [G.cx, 0] : seat === 2 ? [G.cx, G.top + G.side * 1.42 + 12] : [seat === 1 ? G.W - 46 : 46, G.cy + 76];
+    const [x, y] = seat === ME ? [G.cx, 0] : seat === 2 ? [G.cx, G.top + G.side * 1.42 + (cfg.cheat ? 32 : 12)] : [seat === 1 ? G.W - 46 : 46, G.cy + (cfg.cheat ? 104 : 76)];
     if (seat !== ME) {
       const p = el('div', { className: 'plate' + (!showing && wait.includes(seat) ? ' turn' : '') }, WHO[seat], v.dealer === seat && !v.result ? el('em', { textContent: 'موزع' }) : null, v.contract?.buyer === seat ? el('em', { className: 'b', textContent: 'مشتري' }) : null);
       p.style.left = `${x}px`; p.style.top = `${y}px`; box.append(p);
@@ -228,15 +234,14 @@ function actions(v) {
       }
     }
     if (canClaim(v, ME)) out.push(btn('قيد', askClaim, 'main'));
+    if (cfg.cheat) out.push(btn('غش', cheatSheet));
     if (v.phase === 'last_window' && !showing) out.push(btn('احسب', () => { lastWindow = 0; step(); }));
   }
   if (revealing === null && v.hand.length > 1 && ['bid1', 'bid2', 'doubling', 'play'].includes(v.phase) && !(mine && v.phase.startsWith('bid'))) out.push(btn('رتّب', sortHand));
   box.replaceChildren(...out);
 }
-function sortHand() {
-  const t = game.state.record.trump, by = Object.fromEntries(SUITS.map(s => [s, order.filter(c => suitOf(c) === s).sort((a, b) => strength(b, t) - strength(a, t))]));
-  order = ['S', 'H', 'C', 'D'].flatMap(s => by[s]); render();
-}
+function sorted(hand) { const t = game.state.record.trump; return ['S', 'H', 'C', 'D'].flatMap(s => hand.filter(c => suitOf(c) === s).sort((a, b) => strength(b, t) - strength(a, t))); }
+function sortHand() { order = sorted(order); render(); }
 
 // ───────── اللمس والسحب: لمستان أو سحب لفوق للعب، وسحب جانبي للترتيب
 function grip(e, card) {
@@ -392,6 +397,45 @@ function menuSheet() {
     const T = game.state.record.tricks.filter(t => t.winner !== null).at(-1);
     if (T && ['play', 'last_window'].includes(game.state.phase)) s.append(el('h3', { textContent: `آخر أكلة، أخذها ${WHO[T.winner]}` }), el('div', { className: 'trick' }, ...T.plays.map(p => el('figure', {}, el('img', { src: img(p.card), alt: name(p.card) }), WHO[p.seat]))));
     s.append(row(btn('كيف ألعب؟', helpSheet), btn('النشرة', scoreSheet)), row(btn('اطلع للرئيسية', () => { closeQuiet(); home(); }), btn('كمّل', closeSheet, 'main')));
+    s.append(el('button', { className: 'faint', textContent: 'غش', onclick: cheatSheet }));
+  });
+}
+// ───────── الغش: يعمل لأن اللعب كله على جهاز اللاعب. لا مكان له في اللعب الأونلاين، فالسيرفر لا يرسل ورق غيرك
+const SECRET = 'e7587adabc990460c5533679e0eef8106af85b7946dfd815b071790aed017076';
+async function isSecret(t) {
+  const x = t.trim().toUpperCase().replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('baloot:' + x)))].map(b => b.toString(16).padStart(2, '0')).join('') === SECRET;
+}
+/** كل المخالفات الواقعة في اليد، بالأيدي الحقيقية */
+function violations(s) {
+  if (!s.original[0].length) return [];
+  const ok = c => judge(s.record, s.original, c, s.rules).valid;
+  return [...s.record.tricks.flatMap((t, trick) => t.plays.flatMap(p => categoriesFor(s.record.mode).filter(k => k !== 'false_project').map(category => ({ category, accused: p.seat, trick })))),
+    ...s.record.declarations.map((d, declaration) => ({ category: 'false_project', accused: d.seat, declaration }))].filter(ok);
+}
+const caught = c => { const card = game.state.record.tricks[c.trick]?.plays.find(p => p.seat === c.accused)?.card; return `${WHO[c.accused]} ${CLAIM[c.category]}${card ? ` (${name(card)})` : ''}`; };
+function setCheat(on) { cfg.cheat = on; save(); closeSheet(); }
+function cheatSheet() {
+  if (!cfg.cheat) return sheet('كلمة السر', s => {
+    const i = el('input', { className: 'secret', type: 'text', autocomplete: 'off', spellcheck: false, dir: 'ltr' }), msg = el('p', { className: 'wrong' });
+    i.setAttribute('aria-label', 'كلمة السر'); i.setAttribute('autocapitalize', 'characters'); i.setAttribute('autocorrect', 'off'); msg.setAttribute('role', 'alert');
+    const go = async () => { if (await isSecret(i.value)) { setCheat(true); toast('الورق مكشوف لك'); } else { msg.textContent = 'كلمة السر غلط'; i.select(); } };
+    i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+    s.append(i, msg, row(btn('رجوع', closeSheet), btn('ادخل', go, 'main'))); setTimeout(() => i.focus());
+  });
+  sheet('غش', s => {
+    const g = game?.state, live = g && !$('game').hidden;
+    if (live) {
+      for (const seat of [2, 1, 3]) if (g.hands[seat].length) s.append(el('h3', { textContent: WHO[seat] }), el('div', { className: 'peek' }, ...sorted(g.hands[seat]).map(c => el('img', { src: img(c), alt: name(c) }))));
+      const all = violations(g), done = new Set(g.claims.map(c => claimKey(c.claim)));
+      s.append(el('h3', { textContent: 'المخالفات في هذي اليد' }));
+      if (!all.length) s.append(para('ما أحد خالف للحين.'));
+      for (const c of all) {
+        const can = teamOf(c.accused) !== teamOf(ME) && !done.has(claimKey(c)) && ['play', 'last_window'].includes(g.phase);
+        s.append(el('div', { className: 'foul' }, el('span', { textContent: caught(c) }), can ? btn('قيّد عليه', () => { closeQuiet(); showing = null; if (!send(ME, { type: 'claim', claim: c })) schedule(); }, 'main') : null));
+      }
+    } else s.append(para('الغش شغال. ابدأ صكة ويطلع لك ورق الكل.'));
+    s.append(row(btn('وقّف الغش', () => setCheat(false)), btn('كمّل', closeSheet, 'main')));
   });
 }
 function helpSheet() {
@@ -404,6 +448,8 @@ function helpSheet() {
     'المشروع: أعلنه في الأكلة الأولى قبل ورقتك، وافرشه بنفسك في الثانية قبل ورقتك. ما ينحسب إذا نسيته.',
     'البلوت: اضغط «بلوت» ثم نزّل الورقة الثانية من الشايب والبنت.',
     'الإيكة: اضغط «إيكة» وأنت تفتح بأكبر ورقة باقية من نوعها، في الحكم فقط.',
+    'التهريب: إذا خويك آكل وما عندك النوع، ارمِ عكس اللي تبيه بنفس اللون: هاص يعني أبي ديمن، وسبيت يعني أبي شريا. ونوع ترميه من صغير لكبير يعني تبيه. خويك يفهمها ويهرّب لك بعد.',
+    'البرقية: خويك رمى لك إكة وأنت آكل في الصن؟ يعني كل ورقه ياكل، ارجع له بنفس النوع.',
     'أول فريق يوصل 152 ياخذ الصكة.'].map(t => el('li', { textContent: t }))), row(btn('فهمت', closeSheet, 'main'))));
 }
 let toastTimer = 0;
@@ -421,7 +467,7 @@ load();
 for (const [k, t] of Object.entries(LEVEL)) { const i = el('input', { type: 'radio', name: 'level', value: k, checked: k === cfg.level, onchange: () => { cfg.level = k; save(); } }); $('levels').append(el('label', {}, i, el('span', { textContent: t }))); }
 $('slips').checked = cfg.slips; $('slips').onchange = e => { cfg.slips = e.target.checked; save(); };
 ['KS', 'JH', 'AS', 'QD', 'KC'].forEach((c, i) => { const e = el('img', { src: img(c), alt: '' }); e.style.transform = `rotate(${(i - 2) * 13}deg)`; $('homeFan').append(e); });
-$('start').onclick = start; $('resume').onclick = table; $('help').onclick = helpSheet; $('score').onclick = scoreSheet; $('menu').onclick = menuSheet;
+$('start').onclick = start; $('resume').onclick = table; $('help').onclick = helpSheet; $('score').onclick = scoreSheet; $('menu').onclick = menuSheet; $('extra').onclick = cheatSheet;
 let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(resize, 120); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) schedule(); });
 resize(); home();

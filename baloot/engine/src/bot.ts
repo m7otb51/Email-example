@@ -1,4 +1,4 @@
-import { DECK, SEATS, SEQUENCE, SUITS, beats, next, points, rankOf, strength, suitOf, teamOf } from './cards.ts';
+import { DECK, SEATS, SEQUENCE, SUITS, beats, next, partner, points, rankOf, strength, suitOf, teamOf } from './cards.ts';
 import type { Card, Seat, Suit } from './cards.ts';
 import { claimKey, judge } from './claims.ts';
 import type { Claim, ClaimCategory } from './claims.ts';
@@ -8,6 +8,8 @@ import { violationOf, winning } from './play.ts';
 import type { Play, PlayContext } from './play.ts';
 import { allProjects, rankProject } from './projects.ts';
 import type { Project } from './projects.ts';
+import { readSignal, smuggle } from './signals.ts';
+import type { Signal } from './signals.ts';
 import type { View } from './view.ts';
 
 /**
@@ -89,22 +91,32 @@ function isMaster(card: Card, gone: ReadonlySet<Card>, hand: readonly Card[], tr
   return DECK.every(c => suitOf(c) !== suitOf(card) || strength(c, trump) <= strength(card, trump) || gone.has(c) || hand.includes(c));
 }
 /** قرار سريع بقواعد لعب معروفة. يُستخدم مباشرة وفي محاكاة المحترف. */
-export function heuristic(hand: readonly Card[], before: readonly Play[], seat: Seat, ctx: PlayContext, gone: ReadonlySet<Card>, buyerTeam: number): Card {
+export function heuristic(hand: readonly Card[], before: readonly Play[], seat: Seat, ctx: PlayContext, gone: ReadonlySet<Card>, buyerTeam: number, signals: readonly Signal[] | null = null): Card {
   const opts = lawful(hand, before, seat, ctx), { trump } = ctx;
   if (opts.length === 1) return opts[0];
   const val = (c: Card) => points(c, trump) + (suitOf(c) === trump ? 6 : 0) + strength(c, trump) / 10;
   const low = (xs: readonly Card[]) => maxBy(xs, c => -val(c));
+  const top = (c: Card) => isMaster(c, gone, hand, trump);
   if (!before.length) {
+    // برقية خويي: أرجع له فورًا، إلا إذا كان كل ورقي ياكل
+    const call = signals?.[partner(seat)].call, back = call ? opts.filter(c => suitOf(c) === call) : [];
+    if (back.length && !hand.every(top)) return low(back);
     const trumps = opts.filter(c => suitOf(c) === trump);
     const outstanding = trump ? 8 - [...gone].filter(c => suitOf(c) === trump).length - hand.filter(c => suitOf(c) === trump).length : 0;
     if (outstanding > 0 && seat % 2 === buyerTeam) { const m = trumps.filter(c => isMaster(c, gone, hand, trump)); if (m.length) return maxBy(m, c => strength(c, trump)); }
     const masters = opts.filter(c => suitOf(c) !== trump && isMaster(c, gone, hand, trump));
     if (masters.length) return maxBy(masters, c => points(c, trump));
     const plain = opts.filter(c => suitOf(c) !== trump);
+    if (signals && plain.length) {
+      // أفتح لخويي اللي يبيه، وأبعد عن اللي يبيه الخصم
+      const need = (c: Card) => { const s = suitOf(c); return 4 * signals[partner(seat)].want[s] - 1.5 * Math.max(0, signals[next(seat)].want[s], signals[next(partner(seat))].want[s]) - val(c); };
+      return maxBy(plain, need);
+    }
     return low(plain.length ? plain : opts);
   }
   const win = winning(before, trump), last = before.length === 3;
   if (win.seat % 2 === seat % 2 && (last || isMaster(win.card, gone, hand, trump))) {
+    if (signals && suitOf(opts[0]) !== suitOf(before[0].card)) { const c = smuggle(opts, hand, signals[seat], trump, top); if (c) return c; }
     const feed = opts.filter(c => suitOf(c) !== trump);
     return feed.length ? maxBy(feed, c => points(c, trump) - (rankOf(c) === 'A' ? 5 : 0)) : low(opts);
   }
@@ -126,6 +138,9 @@ function sampleWorld(v: View, rng: Rng): Card[][] {
   const voids: Set<Suit>[] = [new Set(), new Set(), new Set(), new Set()];
   for (const t of v.record.tricks) for (const p of t.plays) if (suitOf(p.card) !== suitOf(t.plays[0].card)) voids[p.seat].add(suitOf(t.plays[0].card));
   const pool = DECK.filter(c => !gone.has(c) && !fixed.has(c));
+  const signals = SEATS.map(s => readSignal(v.record.tricks, s, v.record.trump));
+  // توزيعة تناقض التهريب أقل احتمالًا: من يبي نوعًا غالبًا عنده فيه إكة أو عشرة
+  const fits = (h: Card[][]) => SEATS.every(s => s === v.me || SUITS.every(x => signals[s].want[x] < 2 || gone.has(`A${x}`) || h[s].some(c => suitOf(c) === x && 'AT'.includes(rankOf(c)))));
   for (let tries = 0; ; tries++) {
     const h = hands.map(x => [...x]), cards = pool.map(c => [rng(), c] as const).sort((a, b) => a[0] - b[0]).map(x => x[1]);
     // الأنواع الأضيق أولًا حتى لا تنسد التوزيعة
@@ -136,16 +151,16 @@ function sampleWorld(v: View, rng: Rng): Card[][] {
       if (!can.length) return false;
       h[pick(can, rng)].push(c); return true;
     });
-    if (ok) return h;
+    if (ok && (tries > 5 || fits(h))) return h;
   }
 }
-function rollout(v: View, hands: Card[][], first: Card, buyerTeam: number): number {
+function rollout(v: View, hands: Card[][], first: Card, buyerTeam: number, signals: Signal[]): number {
   const ctx = ctxOf(v), { trump } = ctx, my = teamOf(v.me);
   const gone = new Set(v.record.tricks.flatMap(t => t.plays.map(p => p.card)));
   let before: Play[] = [...v.record.tricks.at(-1)!.plays], seat = v.me, card: Card | null = first, diff = 0;
   let tricks = v.record.tricks.length;
   for (;;) {
-    const c: Card = card ?? heuristic(hands[seat], before, seat, ctx, gone, buyerTeam); card = null;
+    const c: Card = card ?? heuristic(hands[seat], before, seat, ctx, gone, buyerTeam, signals); card = null;
     hands[seat] = hands[seat].filter(x => x !== c); before.push({ seat, card: c }); gone.add(c);
     if (before.length < 4) { seat = next(seat); continue; }
     const w = winning(before, trump).seat;
@@ -161,11 +176,16 @@ function chooseCard(v: View, level: BotLevel, rng: Rng): Card {
   // المتوسط لا يعدّ الورق: يتذكر الأكلة الحالية والتي قبلها فقط
   const seen = level === 'intermediate' ? v.record.tricks.slice(-2) : v.record.tricks;
   const gone = new Set(seen.flatMap(t => t.plays.map(p => p.card))), buyerTeam = teamOf(v.contract!.buyer);
-  if (level !== 'professional') return heuristic(v.hand, before, v.me, ctx, gone, buyerTeam);
+  const signals = SEATS.map(s => readSignal(seen, s, ctx.trump));
+  const quick = heuristic(v.hand, before, v.me, ctx, gone, buyerTeam, signals);
+  if (level !== 'professional') return quick;
+  // المحاكاة لا تقيس قيمة الإشارة، فالتهريب والرد على البرقية بقواعدهما
+  const call = signals[partner(v.me)].call;
+  if (before.length ? suitOf(quick) !== suitOf(before[0].card) && suitOf(quick) !== ctx.trump && winning(before, ctx.trump).seat === partner(v.me) : call && suitOf(quick) === call) return quick;
   const total = new Map(opts.map(c => [c, 0]));
   for (let i = 0; i < 24; i++) {
     const world = sampleWorld(v, rng);
-    for (const c of opts) total.set(c, total.get(c)! + rollout(v, world.map(h => [...h]), c, buyerTeam));
+    for (const c of opts) total.set(c, total.get(c)! + rollout(v, world.map(h => [...h]), c, buyerTeam, signals));
   }
   return maxBy(opts, c => total.get(c)!);
 }
