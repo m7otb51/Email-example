@@ -106,6 +106,15 @@ test('المشاريع: ورقة نزلت في الأولى تدخل في الك
   assert.ok(run(s, [0, show(0, 'AH KH QH')]).record.declarations[0].revealed);
   assert.equal(code(() => run(s, [0, show(0, 'JC TC 9C')])), 'not_your_card');
 });
+test('الفرش: الترتيب لا يهم، والورقة اللي نزلت قبل تنضم وحدها ولا يتقيد عليها', () => {
+  const H = ['AH AS AC AD 7S 8S 9S KC', 'JC TC 9C TS TH 7H KS 7D', '8D KD QD JD TD KH 8H JH', '9H QC 8C 7C JS QS QH 9D'], ok = (g: GameState, d = 0) => !verdict(run(g, [1, claim('false_project', 0, { declaration: d })])).valid;
+  const s = run(sun0(H), [0, decl('fourhundred')], ...plays(0, 'AS TS KH JS')); assert.equal(s.turn, 0);
+  for (const t of ['AD AH AC', 'AC AD AH', 'AS AC AH AD', 'AH AD AS AC']) { const g = run(s, [0, show(0, t)]); assert.deepEqual([...g.record.declarations[0].revealed!].sort(), cards('AC AD AH AS')); assert.ok(ok(g), t); }
+  for (const t of ['7S 8S 9S', 'AH AC 7S']) assert.ok(!ok(run(s, [0, show(0, t)])), 'فرش غلط يبقى غلطًا: ' + t);
+  assert.equal(code(() => run(s, [0, show(0, 'AH')])), 'malformed');
+  // سرا: ورقتان في اليد وواحدة نزلت، وخمسين ناقصها اللي نزلت
+  const q = run(sun0(S), [0, decl('sira')], ...plays(0, 'QH TH 8H 9H')); assert.ok(ok(run(q, [0, show(0, 'KH AH')]))); assert.equal(code(() => run(q, [0, show(0, 'KH 7S')])), 'malformed');
+});
 test('المشارحة اليدوية: كل لاعب يقول ورقته، والأعلى يفوز، والتساوي للأقرب', () => {
   const s = run(sun0(S), [0, decl('sira')], ...plays(0, '7S'), [1, decl('sira')], ...plays(1, 'AS 9S TS'));
   assert.deepEqual([s.phase, view(s, 3).waiting], ['compare', [0]]);

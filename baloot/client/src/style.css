@@ -99,4 +99,4 @@ table { width: 100%; border-collapse: collapse; font-size: 16px; margin-top: 8px
 @media (max-width: 374px) { #deal small { display: none; } }
 @media (prefers-reduced-motion: reduce) { .card, .switch input::after { transition-duration: .01s; } #sheet, .say, .note { animation: none; } }
 @media (max-height: 640px) and (max-width: 599px) { #actions p span, #actions p + p span { font-size: 14px; padding: 4px 10px; } }
-#home h1 { touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+#home h1, #lobby h1, #deal { touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }

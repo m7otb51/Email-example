@@ -86,7 +86,7 @@ function announce(seat, a, before) {
 function say(seat, text) { bubbles.set(seat, { text, until: Date.now() + 2300 }); setTimeout(() => { const b = bubbles.get(seat); if (b && b.until <= Date.now()) { bubbles.delete(seat); if (game && !$('game').hidden) plates(now()); } }, 2350); }
 
 let bench = null; // مشروع مفروش على الطاولة
-function showReveal(seat, a) { bench = { seat, cards: a.cards, until: Date.now() + 2600 }; setTimeout(() => { if (bench && bench.until <= Date.now()) { bench = null; if (game) render(); } }, 2650); }
+function showReveal(seat, a) { bench = { seat, cards: game.state.record.declarations[a.declaration].revealed ?? a.cards, until: Date.now() + 2600 }; setTimeout(() => { if (bench && bench.until <= Date.now()) { bench = null; if (game) render(); } }, 2650); }
 
 function schedule(delay) {
   clearTimeout(timer);
@@ -238,10 +238,10 @@ function actions(v) {
     out.push(btn('لا', act({ type: 'pass' })));
     if (lockable) out.push(btn(`${next} مقفول`, act({ type: 'raise' }), 'main'), btn(`${next} مفتوح`, act({ type: 'raise', open: true }), 'main')); else out.push(btn(next, act({ type: 'raise' }), 'main'));
   } else if (revealing !== null) {
-    hint(`اختر أوراق ${KIND[v.record.declarations[revealing].kind]}`);
-    const first = v.record.tricks[0].plays.find(p => p.seat === ME).card;
-    out.push(btn('إلغاء', () => { revealing = null; sel.clear(); render(); schedule(); }), btn(`مع ${name(first)}`, () => { sel.has(first) ? sel.delete(first) : sel.add(first); render(); }, sel.has(first) ? 'toggle on' : 'toggle'),
-      btn('افرش', () => { const cards = [...sel], n = revealing; if (cards.length < 3) return toast('المشروع ثلاث أوراق وأكثر'); if (send(ME, { type: 'reveal', declaration: n, cards })) { revealing = null; sel.clear(); render(); } }, 'main'));
+    const down = v.record.tricks.flatMap(t => t.plays.filter(p => p.seat === ME).map(p => p.card));
+    hint(`اختر أوراق ${KIND[v.record.declarations[revealing].kind]}، واللي نزلتها تنحسب معها`);
+    out.push(btn('إلغاء', () => { revealing = null; sel.clear(); render(); schedule(); }),
+      btn('افرش', () => { const cards = [...sel], n = revealing; if (!cards.length || cards.length + down.length < 3) return toast('المشروع ثلاث أوراق وأكثر'); if (send(ME, { type: 'reveal', declaration: n, cards })) { revealing = null; sel.clear(); render(); } }, 'main'));
   } else if (v.phase === 'play' || v.phase === 'last_window') {
     const T = v.record.tricks, t = T.length - 1, cur = T[t].plays, played = cur.some(p => p.seat === ME);
     if (showing) { const w = T[showing.trick].winner; hint(w === ME ? 'أخذتها أنت' : `أخذها ${WHO[w]}`); }
@@ -426,16 +426,13 @@ function scoreSheet() {
     s.append(row(btn('رجوع', closeSheet)));
   });
 }
-/** لا يظهر إلا لمن فتح الغش من الرئيسية. غيره لا يرى له أثرًا */
-const secretLink = () => (cfg.cheat ? btn('خيارات الطاولة', cheatSheet, 'wide') : '');
 function menuSheet() {
   sheet('القائمة', s => {
     const T = game.state.record.tricks.filter(t => t.winner !== null).at(-1);
     if (T && ['play', 'last_window'].includes(game.state.phase)) s.append(el('h3', { textContent: `آخر أكلة، أخذها ${WHO[T.winner]}` }), el('div', { className: 'trick' }, ...T.plays.map(p => el('figure', {}, el('img', { src: img(p.card), alt: name(p.card) }), WHO[p.seat]))));
     s.append(row(btn('كيف ألعب؟', helpSheet), btn('النشرة', scoreSheet)));
-    const cheat = secretLink();
-    if (online) return void s.append(row(btn('أرسل الرابط', share), btn('اطلع من الجلسة', leaveRoom)), row(btn('كمّل', closeSheet, 'main')), cheat);
-    s.append(row(btn('اطلع للرئيسية', () => { closeQuiet(); home(); }), btn('كمّل', closeSheet, 'main')), cheat);
+    if (online) return void s.append(row(btn('أرسل الرابط', share), btn('اطلع من الجلسة', leaveRoom)), row(btn('كمّل', closeSheet, 'main')));
+    s.append(row(btn('اطلع للرئيسية', () => { closeQuiet(); home(); }), btn('كمّل', closeSheet, 'main')));
   });
 }
 // ───────── الغش: على الجهاز من حالة اللعب، وفي الجلسة من السيرفر بعد كلمة السر. لا يظهر منه شيء عند الباقين
@@ -514,7 +511,7 @@ function cheatSheet() {
   if (!cfg.cheat || !cfg.pass) return sheet('كلمة السر', s => {
     const i = el('input', { className: 'secret', type: 'text', autocomplete: 'off', spellcheck: false, dir: 'ltr' }), msg = el('p', { className: 'wrong' });
     i.setAttribute('aria-label', 'كلمة السر'); i.setAttribute('autocapitalize', 'characters'); i.setAttribute('autocorrect', 'off'); msg.setAttribute('role', 'alert');
-    const go = async () => { if (await isSecret(i.value)) { setCheat(true, normalSecret(i.value)); toast('اشتغلت. تلقاها في القائمة: خيارات الطاولة', 9000); } else { msg.textContent = 'كلمة السر غلط'; i.select(); } };
+    const go = async () => { if (await isSecret(i.value)) { setCheat(true, normalSecret(i.value)); toast('اشتغلت. ثلاث لمسات فوق في النص تفتح الخيارات، ولمسة وحدة تخفي كل شي', 12000); } else { msg.textContent = 'كلمة السر غلط'; i.select(); } };
     i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
     s.append(i, msg, row(btn('رجوع', closeSheet), btn('ادخل', go, 'main'))); setTimeout(() => i.focus());
   });
@@ -522,7 +519,7 @@ function cheatSheet() {
     const g = game?.state, live = g?.hands && !$('game').hidden, box = el('div', { className: 'tools' }), luck = el('div', { className: 'opts' });
     for (const [k, t, d] of TOOLS) box.append(el('label', { className: 'switch' }, el('span', { textContent: t }), el('input', { type: 'checkbox', checked: cfg.tools[k] ?? !!d, onchange: e => { cfg.tools[k] = e.target.checked; save(); } })));
     for (const [k, t] of Object.entries(LUCK)) { const b = el('button', { textContent: t, onclick: () => { cfg.tools.luck = k; for (const x of luck.children) x.setAttribute('aria-pressed', x === b); save(); tellServer(); } }); b.setAttribute('aria-pressed', (cfg.tools.luck ?? '') === k); luck.append(b); }
-    s.append(el('h3', { textContent: 'المميزات' }), box, el('h3', { textContent: 'حظك في التوزيعة الجاية' }), luck, btn(cfg.stack.flat().length ? `الورق المرصوص: ${cfg.stack.flat().length}` : 'رصّ الورق للتوزيعة الجاية', stackSheet, 'wide'), para('المس اسم الحكم فوق الطاولة يختفي كل شي، والمسه ثاني يرجع.'));
+    s.append(el('h3', { textContent: 'المميزات' }), box, el('h3', { textContent: 'حظك في التوزيعة الجاية' }), luck, btn(cfg.stack.flat().length ? `الورق المرصوص: ${cfg.stack.flat().length}` : 'رصّ الورق للتوزيعة الجاية', stackSheet, 'wide'), para('فوق الطاولة في النص: لمسة تخفي كل شي ولمسة ترجعه، وثلاث لمسات تفتح هذي الشاشة.'));
     if (live) {
       for (const seat of [2, 1, 3]) if (g.hands[seat].length) s.append(el('h3', { textContent: WHO[seat] }), el('div', { className: 'peek' }, ...sorted(g.hands[seat]).map(c => el('img', { src: img(c), alt: name(c) }))));
       const hold = g.original[ME].length ? bestProjects(g.original[ME], g.record.mode) : [];
@@ -653,7 +650,7 @@ function lobby() {
     for (const [k, t] of Object.entries(LEVEL)) f.append(el('label', {}, el('input', { type: 'radio', name: 'roomLevel', value: k, checked: k === m.level, onchange: () => net.send({ t: 'cfg', level: k }) }), el('span', { textContent: t })));
     box.append(f, btn('ابدأ الصكة', () => net.send({ t: 'start' }), 'main'));
   } else if (y !== null && !m.playing) box.append(el('p', { textContent: `ننتظر ${m.host ?? 'صاحب الجلسة'} يبدأ` }));
-  box.append(el('button', { className: 'link', textContent: 'اطلع من الجلسة', onclick: leaveRoom }), secretLink());
+  box.append(el('button', { className: 'link', textContent: 'اطلع من الجلسة', onclick: leaveRoom }));
 }
 addEventListener('pointerdown', () => { if (online?.data?.you.away) { online.data.you.away = false; online.net.send({ t: 'here' }); document.querySelectorAll('.note.alert').forEach(e => e.remove()); } });
 
@@ -662,9 +659,11 @@ for (const [k, t] of Object.entries(LEVEL)) { const i = el('input', { type: 'rad
 $('slips').checked = cfg.slips; $('slips').onchange = e => { cfg.slips = e.target.checked; save(); };
 ['KS', 'JH', 'AS', 'QD', 'KC'].forEach((c, i) => { const e = el('img', { src: img(c), alt: '' }); e.style.transform = `rotate(${(i - 2) * 13}deg)`; $('homeFan').append(e); });
 $('start').onclick = start; $('friends').onclick = newRoom; $('resume').onclick = table; $('help').onclick = helpSheet; $('score').onclick = scoreSheet; $('menu').onclick = menuSheet;
-// مدخل مخفي: ثلاث لمسات متتالية على اسم اللعبة. لا أثر له في الشاشة
-let knocks = []; document.querySelector('#home h1').addEventListener('click', () => { const t = Date.now(); knocks = [...knocks.filter(x => t - x < 1500), t]; if (knocks.length >= 3) { knocks = []; cheatSheet(); } });
-$('deal').onclick = () => { if (cfg.cheat && game) { hidden = !hidden; zoom = null; render(); } };
+// مدخل مخفي بلا أثر في الشاشة: ثلاث لمسات على اسم اللعبة، أو على خانة الحكم أو عنوان الجلسة لمن فتحه من قبل
+let knocks = []; const knocked = () => { const n = Date.now(); knocks = [...knocks.filter(x => n - x < 1200), n]; if (knocks.length < 3) return false; knocks = []; return true; };
+document.querySelector('#home h1').addEventListener('click', () => { if (knocked()) cheatSheet(); });
+$('lobby').addEventListener('click', e => { if (cfg.cheat && e.target.tagName === 'H1' && knocked()) cheatSheet(); });
+$('deal').onclick = () => { if (!cfg.cheat || !game) return; zoom = null; if (knocked()) { hidden = false; render(); cheatSheet(); } else { hidden = !hidden; render(); } };
 let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(resize, 120); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) schedule(); });
 resize(); home();

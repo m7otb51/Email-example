@@ -223,12 +223,20 @@ function closeComparison(s: GameState): void {
     .sort((x, y) => KINDS.indexOf(y.d.kind) - KINDS.indexOf(x.d.kind) || y.r - x.r || ord.indexOf(x.d.seat) - ord.indexOf(y.d.seat));
   s.strongest = ranked[0].i; s.projectTeam = teamOf(ranked[0].d.seat);
 }
-function reveal(s: GameState, seat: Seat, n: number, cards: Card[]): void {
+/** ما نزّله اللاعب من مشروعه قبل الفرش مكشوف أصلًا، فيُضم وحده إذا كان يكمل المشروع المعلن. ترتيب الأوراق لا يهم */
+function completed(s: GameState, seat: Seat, kind: Kind, cards: Card[]): Card[] {
+  const fits = (c: Card[]): boolean => classify(c, s.record.mode)?.kind === kind;
+  if (fits(cards)) return cards;
+  const down = s.record.tricks.flatMap(t => t.plays.filter(p => p.seat === seat && !cards.includes(p.card)).map(p => p.card));
+  return [...down.map(c => [...cards, c]), [...cards, ...down]].find(fits) ?? cards;
+}
+function reveal(s: GameState, seat: Seat, n: number, picked: Card[]): void {
   const d = s.record.declarations[n], t = trickNo(s);
-  if (!Number.isInteger(n) || !d || d.seat !== seat || !Array.isArray(cards)) deny('malformed');
+  if (!Number.isInteger(n) || !d || d.seat !== seat || !Array.isArray(picked) || picked.length > 8) deny('malformed');
   if (s.phase !== 'play' || t < 1 || t > revealLimit(s, n) || played(s, seat, t)) deny('wrong_phase');
   if (d.revealed || teamOf(seat) !== s.projectTeam) deny('not_available');
-  if (cards.length < 3 || cards.length > 8 || new Set(cards).size !== cards.length) deny('malformed');
+  const cards = completed(s, seat, d.kind, picked);
+  if (cards.length < 3 || new Set(cards).size !== cards.length) deny('malformed');
   if (!cards.every(c => s.original[seat].includes(c))) deny('not_your_card'); // تشمل ورقة نزلت في الأكلة الأولى
   d.revealed = [...cards];
 }
