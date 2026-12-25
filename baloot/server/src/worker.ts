@@ -80,7 +80,7 @@ export class Room extends DurableObject {
       else { token = m.token; w.serializeAttachment({ token }); no = t.join(token, m.name, now); if (no) w.serializeAttachment(null); }
     } else if (!token) no = 'hello';
     else if (m.t === 'cheat') {
-      const on = m.pass !== undefined; no = on && !(await isSecret(m.pass)) ? 'secret' : t.cheat(token, on, m.luck);
+      const on = m.pass !== undefined; no = on && !(await isSecret(m.pass)) ? 'secret' : t.cheat(token, on, m.luck, m.stack);
       if (!no) for (const x of this.sockets()) if (x.deserializeAttachment()?.token === token) this.push(x, null, now);
     } else no = t.handle(token, m, now);
     if (no) w.send(JSON.stringify({ t: 'no', code: no }));

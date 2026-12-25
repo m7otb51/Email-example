@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DECK, Session, adviseBid, adviseCard, decideBot, finalHands, lawful, luckyDeck, outlook, riskyCards, provable, shuffledDeck, sunStrength, view } from '../src/index.ts';
+import { DECK, Session, adviseBid, adviseCard, decideBot, finalHands, lawful, luckyDeck, outlook, riskyCards, provable, stackedDeck, cleanPlan, shuffledDeck, sunStrength, view } from '../src/index.ts';
 import type { Card, Seat } from '../src/index.ts';
 import { hokm0, plays, prng, run } from './helpers.ts';
 const rngOf = (n: number) => { const r = prng(n); return { r, int: (k: number) => Math.floor(r() * k) }; };
@@ -52,4 +52,14 @@ test('اقطع بأمان: القطعة ما تثبت حتى تنزل الورق
   s = run(s, ...plays(0, '7C AC JD JC'), ...plays(1, 'AH JH 7S JS')); assert.equal(s.audit.length, 1); assert.equal(s.turn, 0);
   assert.equal(provable(s, 0), null); assert.deepEqual(riskyCards(s, 0, s.hands[0]), ['9H']);
   s = run(s, [0, { type: 'play', card: '9H' }]); assert.equal(provable(s, 0)?.category, 'revoke'); assert.deepEqual(riskyCards(s, 0, s.hands[0]), []);
+});
+test('رص الورق: يجي كل لاعب المطلوب بالضبط مهما كان الموزع والمشتري', () => {
+  const plan = ['JS 9S AS TS AH KS QS', 'JH 9H TH KH QH 8H 7H', 'JC 9C AC TC KC QC 8C', 'JD 9D AD TD KD QD 8D', '7S'].map(t => t.split(' ') as Card[]);
+  for (const me of [0, 1, 2, 3] as Seat[]) for (const dealer of [0, 1, 2, 3] as Seat[]) for (const p of [plan, plan.map((l, i) => (i % 2 ? [] : l)), [[], [], ['AS'], [], []] as Card[][]]) {
+    const d = stackedDeck(me, dealer, p); assert.deepEqual([...d].sort(), [...DECK].sort());
+    const x = new Session(dealer); assert.ok(x.system({ type: 'deal', deck: d }).ok); const s = x.state; if (p[4][0]) assert.equal(s.exposed, '7S');
+    for (const r of [0, 1, 2, 3]) { const seat = (me + r) % 4; assert.ok(p[r].slice(0, 5).every(c => s.hands[seat].includes(c)));
+      for (const taker of [0, 1, 2, 3] as Seat[]) assert.ok(p[r].every(c => finalHands({ hands: s.hands, deck: s.deck, exposed: s.exposed!, dealer }, taker)[seat].includes(c))); }
+  }
+  assert.deepEqual(cleanPlan([['AS', 'AS', 'ZZ', 5, null], ['AS', 'KH'], 'x', null, ['7H', '8H']]), [['AS'], ['KH'], [], [], ['7H']]); assert.deepEqual(cleanPlan('AS').flat(), []);
 });

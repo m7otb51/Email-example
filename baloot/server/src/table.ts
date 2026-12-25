@@ -1,11 +1,11 @@
-import { luckyDeck, SLIP_RATE, SEATS, Session, canClaim, categoriesFor, claimKey, decideBot, findClaim, randomDealer, rotateView, shiftAction, shuffledDeck, teamOf, view, waiting, withSlip } from '../../engine/src/index.ts';
+import { cleanPlan, luckyDeck, stackedDeck, SLIP_RATE, SEATS, Session, canClaim, categoriesFor, claimKey, decideBot, findClaim, randomDealer, rotateView, shiftAction, shuffledDeck, teamOf, view, waiting, withSlip } from '../../engine/src/index.ts';
 import type { Luck, Action, BotLevel, Claim, GameState, LogEntry, Seat, View } from '../../engine/src/index.ts';
 
 /**
  * جلسة واحدة: من فيها، ومقاعدهم، والصكة. منطق خالص بلا شبكة ولا ساعة، فالوقت يُمرَّر من الخارج.
  * كل مقعد بلا لاعب، أو انقطع صاحبه أو سها عن دوره، يلعب عنه الكمبيوتر بما يراه ذلك المقعد فقط.
  */
-export interface Player { token: string; name: string; seat: Seat | null; /** null = متصل */ goneAt: number | null; away: boolean; /** وضع الغش بكلمة السر. لا يصل خبره لأحد غيره */ cheat?: { luck: Luck | null } }
+export interface Player { token: string; name: string; seat: Seat | null; /** null = متصل */ goneAt: number | null; away: boolean; /** وضع الغش بكلمة السر. لا يصل خبره لأحد غيره */ cheat?: { luck: Luck | null; /** أوراق مرصوصة للتوزيعة الجاية فقط */ stack?: View['hand'][] } }
 export interface Saved {
   code: string; players: Player[]; level: BotLevel; slips: boolean;
   dealer: Seat; state: GameState | null; /** عدد أحداث الصكة */ n: number;
@@ -23,7 +23,7 @@ export interface Spy { hands: View['hand'][]; original: View['hand'][]; deck: Vi
 export type Message =
   | { t: 'hello'; token: string; name: string } | { t: 'sit'; seat: Seat } | { t: 'cfg'; level?: BotLevel; slips?: boolean } | { t: 'start' } | { t: 'lobby' }
   | { t: 'act'; id: string; turnId: number; action: Action } | { t: 'ready' } | { t: 'here' } | { t: 'leave' }
-  | { t: 'cheat'; pass?: string; luck?: Luck | null };
+  | { t: 'cheat'; pass?: string; luck?: Luck | null; stack?: string[][] };
 export type Reply = string | null; // رمز الرفض
 
 export const TIME = { grace: 20_000, turn: 60_000, claiming: 90_000, pace: 950, trick: 2_100, reveal: 2_700, deal: 1_200, round: 25_000, window: 10_000, expire: 86_400_000 };
@@ -114,14 +114,16 @@ export class Table {
   }
 
   /** تحقق السيرفر من كلمة السر قبلها. لا بث: البقية لا يصلهم شيء */
-  cheat(token: string, on: boolean, luck: unknown): Reply {
+  cheat(token: string, on: boolean, luck: unknown, stack?: unknown): Reply {
     const p = this.player(token); if (!p) return 'hello';
-    if (on) p.cheat = { luck: luck === 'sun' || luck === 'hokm' || luck === 'project' ? luck : null }; else delete p.cheat;
+    if (on) p.cheat = { luck: luck === 'sun' || luck === 'hokm' || luck === 'project' ? luck : null, stack: cleanPlan(stack) }; else delete p.cheat;
     return null;
   }
   /** توزيعة عادية، أو محظوظة لمن طلبها. إذا طلبها أكثر من واحد فالحظ لأحدهم */
   private deck(): ReturnType<typeof shuffledDeck> {
-    const want = this.d.players.filter(p => p.seat !== null && p.goneAt === null && p.cheat?.luck), p = want[Math.floor(Math.random() * want.length)];
+    const here = this.d.players.filter(p => p.seat !== null && p.goneAt === null && p.cheat), stacked = here.filter(p => p.cheat!.stack?.flat().length), s = stacked[Math.floor(Math.random() * stacked.length)];
+    if (s) { const d = stackedDeck(s.seat!, this.d.state!.dealer, s.cheat!.stack!); for (const p of stacked) p.cheat!.stack = []; return d; }
+    const want = here.filter(p => p.cheat!.luck), p = want[Math.floor(Math.random() * want.length)];
     return p ? luckyDeck(p.seat!, this.d.state!.dealer, p.cheat!.luck!) : shuffledDeck();
   }
 

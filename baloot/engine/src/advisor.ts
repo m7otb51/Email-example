@@ -1,4 +1,4 @@
-import { SUITS, next, points, rankOf, suitOf, teamOf } from './cards.ts';
+import { DECK, SUITS, next, points, rankOf, suitOf, teamOf } from './cards.ts';
 import type { Card, Mode, Seat, Suit } from './cards.ts';
 import { findClaim, heuristic, hokmStrength, lawful, sunStrength, bestProjects } from './bot.ts';
 import type { Rng } from './bot.ts';
@@ -118,4 +118,20 @@ export function luckyDeck(me: Seat, dealer: Seat, want: Luck, tries = 12, shuffl
     if (v > top) { top = v; best = d; }
   }
   return best;
+}
+/** رص الورق: خانة لكل لاعب من منظور صاحبها (0 أنا، 1 يميني، 2 خويي، 3 يساري)، والخامسة للمكشوفة */
+export type Plan4 = Card[][];
+export const HELD = 7;
+export function cleanPlan(x: unknown): Plan4 {
+  const seen = new Set<unknown>();
+  return [0, 1, 2, 3, 4].map(i => { const l: unknown = Array.isArray(x) ? x[i] : null; return (Array.isArray(l) ? l.slice(0, 32) : []).filter((c): c is Card => DECK.includes(c as Card) && !seen.has(c) && !!seen.add(c)).slice(0, i === 4 ? 1 : HELD); });
+}
+/** أول خمس لكل لاعب في يده، والسادسة والسابعة له بعد الشراء أيًا كان المشتري. الباقي عشوائي */
+export function stackedDeck(me: Seat, dealer: Seat, plan: Plan4, shuffle: () => Card[] = shuffledDeck): Card[] {
+  const P = cleanPlan(plan), used = P.flat(), rest = shuffle().filter(c => !used.includes(c)), out: Card[] = Array(32);
+  if (P[4][0]) out[20] = P[4][0];
+  // 21 و22 بعد كل ثلاث: داخل نصيب اللاعب سواء اشترى هو أو من قبله أو من بعده
+  order(dealer).forEach((s, at) => { const slots = [at * 3, at * 3 + 1, at * 3 + 2, 12 + at * 2, 13 + at * 2, 21 + at * 3, 22 + at * 3]; P[(s - me + 4) % 4].forEach((c, i) => { out[slots[i]] = c; }); });
+  for (let i = 0; i < 32; i++) out[i] ??= rest.pop()!;
+  return out;
 }

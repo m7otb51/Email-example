@@ -12,6 +12,7 @@ class World {
   make(d: Table['d']): Table { return new Table(d, e => { if (e) this.events++; for (const t of this.live) { const s = this.table.sync(t, e, this.now); this.last.set(t, JSON.parse(JSON.stringify(s))); this.leak(t, s); } }, (_, e) => { if (e) this.log.push(e); else this.log = []; }); }
   /** لا تصل أي ورقة مستورة ولا رمز أي شخص */
   leak(t: string, s: Sync): void {
+    if (s.spy) { assert.ok(this.table.player(t)!.cheat); s = { ...s }; delete s.spy; } // ما عداه يبقى تحت الفحص نفسه
     const txt = JSON.stringify(s), g = this.table.d.state; for (const p of this.table.d.players) assert.ok(!txt.includes(p.token));
     if (!g?.exposed || !s.view) { if (!s.view) for (const c of DECK) assert.ok(!txt.includes(`"${c}"`)); return; }
     const open = new Set([...g.hands[this.table.player(t)!.seat!], g.exposed, ...g.record.tricks.flatMap(x => x.plays.map(p => p.card)), ...g.record.declarations.flatMap(d => d.revealed ?? []), ...g.claims.flatMap(c => c.verdict.evidence)]);
@@ -86,4 +87,8 @@ test('الغش: ورق الكل لصاحبه وحده مدارًا على مقع
   assert.equal(JSON.stringify(w.table.sync(tok(1), null, w.now)), other); assert.ok(!other.includes('spy'));
   const s = w.table.sync(tok(2), null, w.now), g = w.table.d.state!; assert.deepEqual(s.spy!.hands, [g.hands[1], g.hands[2], g.hands[3], g.hands[0]]); assert.deepEqual(s.spy!.hands[0], s.view!.hand); assert.equal(s.spy!.deck.length, 11);
   assert.equal(w.do(2, { t: 'cheat' } as Message), 'malformed'); w.table.cheat(tok(2), false, null); assert.equal(w.table.sync(tok(2), null, w.now).spy, undefined);
+});
+test('رص الورق في الجلسة: للتوزيعة الجاية مرة وحدة', () => {
+  const w = new World(); w.join(1); w.join(2); w.do(2, { t: 'sit', seat: 3 }); w.table.cheat(tok(2), true, null, [['AS', 'AH', 'AC', 'AD', 'KS', 'x'], [], ['JH'], [], ['7D']]); w.do(1, { t: 'start' });
+  assert.deepEqual([...w.table.d.state!.hands[3]].sort(), ['AC', 'AD', 'AH', 'AS', 'KS']); assert.ok(w.table.d.state!.hands[1].includes('JH')); assert.equal(w.table.d.state!.exposed, '7D'); assert.deepEqual(w.table.player(tok(2))!.cheat!.stack, []);
 });
