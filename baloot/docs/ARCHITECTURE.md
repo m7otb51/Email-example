@@ -32,3 +32,6 @@ server/   الجلسات مع الأخوياء: Cloudflare Worker وDurable Obje
 
 ## قرار مفتوح
 تطبيق Flutter أصلي للآيفون يحتاج جهاز Mac أو خدمة بناء سحابية وحساب مطور Apple. المحرك لا يتأثر بالقرار، لأن التحكيم على السيرفر.
+
+## العنوان القصير
+`sakka.pages.dev` مشروع Pages اسمه `sakka` فيه `_worker.js` من سطر واحد: `export default { fetch: (request, env) => env.APP.fetch(request) }`، و`APP` ربط خدمة على Worker `baloot`. لا يحوي نسخة من اللعبة، فكل تحديث لـ`baloot` يظهر على العنوانين، والجلسات مشتركة بينهما.
