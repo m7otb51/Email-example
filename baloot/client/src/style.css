@@ -92,7 +92,10 @@ table { width: 100%; border-collapse: collapse; font-size: 16px; margin-top: 8px
 .secret { display: block; width: 100%; min-height: 54px; margin-top: 12px; border: 2px solid var(--line); border-radius: 12px; background: #fff; font-size: 22px; font-weight: 700; text-align: center; letter-spacing: .12em; user-select: text; -webkit-user-select: text; } #sheet .wrong { min-height: 28px; margin-top: 6px; color: var(--red); font-weight: 700; }
 .peek { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; } .peek img { width: 100%; display: block; border-radius: 4px; box-shadow: 0 1px 4px rgb(0 0 0 / .3); }
 .foul { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 56px; border-top: 1px solid var(--line); font-size: 16px; font-weight: 600; }
-#actions p + p span { background: var(--gold); color: var(--ink); font-size: 16px; font-weight: 800; }
+.card.tip { box-shadow: 0 0 0 4px var(--gold), 0 8px 18px rgb(0 0 0 / .4); } .card.risk::after { content: ""; position: absolute; top: -7px; left: 50%; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--red); border: 2px solid #fff; }
+#actions .btn.dot { min-width: 46px; justify-content: center; } .tools .switch { min-height: 52px; font-size: 17px; font-weight: 600; border-top: 1px solid var(--line); } .tools .switch input { background: #d5d2d9; } .tools .switch input:checked { background: #34c759; } .tools .switch input::after { box-shadow: 0 2px 5px rgb(0 0 0 / .25); }
+#actions p.tipline span { background: var(--gold); color: var(--ink); font-size: 16px; font-weight: 800; }
 @media (max-height: 500px) and (min-width: 600px) { #actions p:has(+ p), #actions p + p { flex-basis: auto; margin-top: 0; } }
 @media (max-width: 374px) { #deal small { display: none; } }
 @media (prefers-reduced-motion: reduce) { .card, .switch input::after { transition-duration: .01s; } #sheet, .say, .note { animation: none; } }
+@media (max-height: 640px) and (max-width: 599px) { #actions p span, #actions p + p span { font-size: 14px; padding: 4px 10px; } }

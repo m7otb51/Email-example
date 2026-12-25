@@ -1,11 +1,11 @@
-import { SLIP_RATE, SEATS, Session, canClaim, categoriesFor, claimKey, decideBot, findClaim, randomDealer, rotateView, shiftAction, shuffledDeck, teamOf, view, waiting, withSlip } from '../../engine/src/index.ts';
-import type { Action, BotLevel, Claim, GameState, LogEntry, Seat, View } from '../../engine/src/index.ts';
+import { luckyDeck, SLIP_RATE, SEATS, Session, canClaim, categoriesFor, claimKey, decideBot, findClaim, randomDealer, rotateView, shiftAction, shuffledDeck, teamOf, view, waiting, withSlip } from '../../engine/src/index.ts';
+import type { Luck, Action, BotLevel, Claim, GameState, LogEntry, Seat, View } from '../../engine/src/index.ts';
 
 /**
  * جلسة واحدة: من فيها، ومقاعدهم، والصكة. منطق خالص بلا شبكة ولا ساعة، فالوقت يُمرَّر من الخارج.
  * كل مقعد بلا لاعب، أو انقطع صاحبه أو سها عن دوره، يلعب عنه الكمبيوتر بما يراه ذلك المقعد فقط.
  */
-export interface Player { token: string; name: string; seat: Seat | null; /** null = متصل */ goneAt: number | null; away: boolean }
+export interface Player { token: string; name: string; seat: Seat | null; /** null = متصل */ goneAt: number | null; away: boolean; /** وضع الغش بكلمة السر. لا يصل خبره لأحد غيره */ cheat?: { luck: Luck | null } }
 export interface Saved {
   code: string; players: Player[]; level: BotLevel; slips: boolean;
   dealer: Seat; state: GameState | null; /** عدد أحداث الصكة */ n: number;
@@ -16,11 +16,14 @@ export interface Sync {
   t: 'sync'; code: string; n: number; you: { seat: Seat | null; host: boolean; ready: boolean; away: boolean };
   /** بترتيب الطاولة المطلق */ seats: ({ name: string; online: boolean; you: boolean; free: boolean } | null)[];
   waitingRoom: string[]; host: string | null; level: BotLevel; slips: boolean; playing: boolean;
+  /** لصاحب وضع الغش وحده */ spy?: Spy;
   view: View | null; event: { seat: Seat | 'system'; action: Action | { type: 'deal' | 'close_window' } } | null; /** ما بقي من الوقت بالملي ثانية */ left: number | null;
 }
+export interface Spy { hands: View['hand'][]; original: View['hand'][]; deck: View['hand'] }
 export type Message =
   | { t: 'hello'; token: string; name: string } | { t: 'sit'; seat: Seat } | { t: 'cfg'; level?: BotLevel; slips?: boolean } | { t: 'start' } | { t: 'lobby' }
-  | { t: 'act'; id: string; turnId: number; action: Action } | { t: 'ready' } | { t: 'here' } | { t: 'leave' };
+  | { t: 'act'; id: string; turnId: number; action: Action } | { t: 'ready' } | { t: 'here' } | { t: 'leave' }
+  | { t: 'cheat'; pass?: string; luck?: Luck | null };
 export type Reply = string | null; // رمز الرفض
 
 export const TIME = { grace: 20_000, turn: 60_000, claiming: 90_000, pace: 950, trick: 2_100, reveal: 2_700, deal: 1_200, round: 25_000, window: 10_000, expire: 86_400_000 };
@@ -91,7 +94,7 @@ export class Table {
         if (d.state ? d.state.phase !== 'match_end' || p.seat === null : p !== this.host()) return 'not_host';
         d.dealer = randomDealer(); this.attach(d.dealer, null); d.state = this.session!.state; d.n = 0; d.held = {};
         for (const x of d.players) if (x.seat !== null) d.held[x.token] = x.seat;
-        this.log(0, null); this.changed(now); this.system({ type: 'deal', deck: shuffledDeck() }, now); return null;
+        this.log(0, null); this.changed(now); this.system({ type: 'deal', deck: this.deck() }, now); return null;
       case 'lobby':
         if (p.seat === null || d.state?.phase !== 'match_end') return 'not_host';
         d.state = null; this.session = null; d.ready = []; this.emit(null); return null;
@@ -110,6 +113,18 @@ export class Table {
     }
   }
 
+  /** تحقق السيرفر من كلمة السر قبلها. لا بث: البقية لا يصلهم شيء */
+  cheat(token: string, on: boolean, luck: unknown): Reply {
+    const p = this.player(token); if (!p) return 'hello';
+    if (on) p.cheat = { luck: luck === 'sun' || luck === 'hokm' || luck === 'project' ? luck : null }; else delete p.cheat;
+    return null;
+  }
+  /** توزيعة عادية، أو محظوظة لمن طلبها. إذا طلبها أكثر من واحد فالحظ لأحدهم */
+  private deck(): ReturnType<typeof shuffledDeck> {
+    const want = this.d.players.filter(p => p.seat !== null && p.goneAt === null && p.cheat?.luck), p = want[Math.floor(Math.random() * want.length)];
+    return p ? luckyDeck(p.seat!, this.d.state!.dealer, p.cheat!.luck!) : shuffledDeck();
+  }
+
   // ───────── سير اللعب
   private changed(now: number): void { this.d.state = this.session!.state; this.d.since = now; this.d.idle = false; this.d.ready = []; }
   private commit(seat: Seat, id: string, turnId: number, action: Action, auto: boolean, now: number): Reply {
@@ -124,7 +139,7 @@ export class Table {
   /** المتصلون كلهم جاهزون، أو انتهى الوقت */
   private advance(now: number): boolean {
     const s = this.d.state!, all = SEATS.every(x => this.auto(x, now) || this.at(x)!.goneAt !== null || this.d.ready.includes(x));
-    if (s.phase === 'round_end' && (all || now >= this.d.since + TIME.round)) { this.system({ type: 'deal', deck: shuffledDeck() }, now); return true; }
+    if (s.phase === 'round_end' && (all || now >= this.d.since + TIME.round)) { this.system({ type: 'deal', deck: this.deck() }, now); return true; }
     if (s.phase === 'last_window' && ((all && this.d.idle) || now >= this.d.since + TIME.window)) { this.system({ type: 'close_window' }, now); return true; }
     return false;
   }
@@ -150,7 +165,7 @@ export class Table {
   }
   tick(now: number): void {
     const d = this.d, s = d.state; if (!s || !this.anyone() || s.phase === 'match_end') return;
-    if (s.phase === 'await_deal') { if (now >= d.since + TIME.deal) this.system({ type: 'deal', deck: shuffledDeck() }, now); return; }
+    if (s.phase === 'await_deal') { if (now >= d.since + TIME.deal) this.system({ type: 'deal', deck: this.deck() }, now); return; }
     // انقضت مهلة منقطع: جرّب الآليين من جديد ولا تُعد الموعد نفسه
     const lapsed = d.players.filter(p => p.seat !== null && p.goneAt !== null && now >= p.goneAt + TIME.grace && p.goneAt + TIME.grace > d.since);
     if (lapsed.length) { d.idle = false; for (const p of lapsed) p.goneAt = Math.min(p.goneAt!, d.since - TIME.grace); this.emit(null); }
@@ -180,6 +195,7 @@ export class Table {
       t: 'sync', code: d.code, n: d.n, you: { seat, host: !!me && me === host, ready: seat !== null && d.ready.includes(seat), away: !!me?.away },
       seats: SEATS.map(x => { const p = this.at(x); return p ? { name: p.name, online: p.goneAt === null && !p.away, you: p === me, free: this.free(x, now) } : null; }),
       waitingRoom: d.players.filter(p => p.seat === null && p.goneAt === null).map(p => p.name), host: host?.name ?? null, level: d.level, slips: d.slips, playing: !!s,
+      ...(s && seat !== null && me!.cheat ? { spy: { hands: SEATS.map(x => s.hands[(x + seat) % 4]), original: SEATS.map(x => s.original[(x + seat) % 4]), deck: s.deck } } : {}),
       view: s && seat !== null ? rotateView(view(s, seat)) : null,
       event: event && seat !== null ? (event.seat === 'system' ? event : { seat: rel(event.seat), action: shiftAction(event.action as Action, -seat) }) : null,
       left: !s ? null : s.phase === 'last_window' ? Math.max(0, d.since + TIME.window - now) : mine ? Math.max(0, d.since + this.limit() - now) : null

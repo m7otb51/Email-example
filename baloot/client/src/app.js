@@ -1,4 +1,4 @@
-import { Session, balootSwallowed, bestProjects, canClaim, categoriesFor, claimKey, judge, SLIP_RATE, SUITS, ashkalEligible, decideBot, randomDealer, revealLimit, shuffledDeck, strength, suitOf, teamOf, view, withSlip } from './engine/index.js';
+import { adviseBid, adviseCard, finalHands, isSecret, luckyDeck, normalSecret, outlook, points, provable, riskyCards, Session, balootSwallowed, bestProjects, canClaim, categoriesFor, claimKey, judge, SLIP_RATE, SUITS, ashkalEligible, decideBot, randomDealer, revealLimit, shuffledDeck, strength, suitOf, teamOf, view, withSlip } from './engine/index.js';
 import { back, face, pip, uri } from './faces.js';
 import { paintCarpet } from './carpet.js';
 import { tea } from './scene.js';
@@ -10,7 +10,7 @@ const LEVEL = { beginner: 'مبتدئ', intermediate: 'متوسط', advanced: '�
 const SUIT = { S: 'سبيت', H: 'هاص', C: 'شريا', D: 'ديمن' }, RANK = { A: 'إكة', K: 'شايب', Q: 'بنت', J: 'ولد', T: 'عشرة', 9: 'تسعة', 8: 'ثمانية', 7: 'سبعة' };
 const KIND = { sira: 'سرا', fifty: 'خمسين', hundred: 'مية', fourhundred: 'أربعمية' }, RAISE = ['', '', 'دبل', 'ثري', 'فور', 'قهوة'];
 const CLAIM = { revoke: 'قاطع', no_ruff: 'ما دق', no_raise: 'ما كبّر', locked_lead: 'فتح الحكم في المقفول', false_akka: 'إيكة غلط', false_project: 'مشروع غلط', false_baloot: 'بلوت غلط' };
-const REJECT = { not_your_turn: 'مو دورك', wrong_phase: 'مو وقتها', not_available: 'ما تقدر الحين', already_claimed: 'هذا القيد انرفع من قبل', taken: 'المقعد انأخذ', locked: 'ما تقدر تبدل مقعدك وسط الصكة', full: 'الجلسة مليانة', not_host: 'هذي لصاحب الجلسة', malformed: 'هذا اللاعب ما لعب في الأكلة هذي', stale: 'تغيّر الدور' };
+const REJECT = { not_your_turn: 'مو دورك', wrong_phase: 'مو وقتها', not_available: 'ما تقدر الحين', already_claimed: 'هذا القيد انرفع من قبل', taken: 'المقعد انأخذ', locked: 'ما تقدر تبدل مقعدك وسط الصكة', full: 'الجلسة مليانة', not_host: 'هذي لصاحب الجلسة', secret: 'كلمة السر غلط', malformed: 'هذا اللاعب ما لعب في الأكلة هذي', stale: 'تغيّر الدور' };
 const name = c => `${RANK[c[0]]} ${SUIT[c[1]]}`;
 const art = new Map(), img = c => art.get(c) ?? art.set(c, uri(c === 'back' ? back() : face(c))).get(c);
 const suitImg = s => uri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${pip(s, 50, 50, 100)}</svg>`);
@@ -18,17 +18,22 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 
 /** online: الجلسة مع الأخوياء. game.state فيها هو ما أرسله السيرفر لي فقط، وlocal صكة الجهاز محفوظة على جنب */
 let online = null, local = null;
-let game = null, cfg = { level: 'intermediate', slips: true, cheat: false, room: null }, order = [], sel = new Set(), armed = { akka: false, baloot: false };
+let game = null, cfg = { level: 'intermediate', slips: true, cheat: false, pass: '', tools: {}, tidy: false, room: null }, order = [], sel = new Set(), armed = { akka: false, baloot: false };
 let showing = null, revealing = null, timer = 0, sheetOpen = false, idSeq = 0, lastWindow = 0;
 const bubbles = new Map(), els = new Map();
 
 // ───────── الحفظ
-const cheating = () => cfg.cheat && !online;
+/** المميزات ومفاتيحها. لا شيء منها يغيّر اللعب أمام الباقين */
+const TOOLS = [['cards', 'ورق الكل مكشوف', 1], ['fouls', 'تنبيه المخالفات', 1], ['mine', 'مشاريعك وبلوتك', 1], ['best', 'أفضل ورقة', 1], ['buy', 'تشتري أو لا', 1], ['dbl', 'تدبل أو لا', 1], ['count', 'عداد الأبناط', 1], ['kaboot', 'فرصة كبوت', 0], ['next', 'الورق الجاي', 0], ['theirs', 'مشاريع الخصم', 0], ['safe', 'اقطع بأمان', 0]];
+const LUCK = { '': 'عادي', sun: 'صن', hokm: 'حكم', project: 'مشروع' };
+let hidden = false, zoom = null, zoomTimer = 0;
+const cheating = () => cfg.cheat && !hidden && (!online || !!online.data?.spy), tool = k => cheating() && (cfg.tools[k] ?? !!TOOLS.find(t => t[0] === k)[2]);
+const newDeck = () => (cfg.cheat && LUCK[cfg.tools.luck] && cfg.tools.luck ? luckyDeck(ME, game.state.dealer, cfg.tools.luck) : shuffledDeck());
 function save() { const g = online ? local : game; try { localStorage.setItem(KEY, JSON.stringify({ cfg, dealer: g?.dealer, log: g?.log ?? null })); } catch { /* الوضع الخاص */ } }
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (!d) return;
-    if (LEVEL[d.cfg?.level]) cfg = { level: d.cfg.level, slips: d.cfg.slips !== false, cheat: d.cfg.cheat === true, room: typeof d.cfg.room === 'string' ? d.cfg.room : null };
+    if (LEVEL[d.cfg?.level]) cfg = { level: d.cfg.level, slips: d.cfg.slips !== false, cheat: d.cfg.cheat === true, pass: typeof d.cfg.pass === 'string' ? d.cfg.pass : '', tools: d.cfg.tools && typeof d.cfg.tools === 'object' ? d.cfg.tools : {}, tidy: d.cfg.tidy === true, room: typeof d.cfg.room === 'string' ? d.cfg.room : null };
     if (d.log?.length) { const g = Session.replay(d.dealer, {}, d.log); if (g.state.phase !== 'match_end') { game = g; idSeq = d.log.length; } }
   } catch { game = null; }
 }
@@ -62,7 +67,7 @@ function after(before) {
     const c = s.contract, mineLost = c.mode === 'sun' && c.buyer !== ME && s.bids.some(b => b.seat === ME && b.call === 'hokm');
     toast(mineLost ? `${WHO[c.buyer]} أخذها صن فوق حكمك. ما فيه حكم` : c.mode === 'sun' ? `اللعب صن، المشتري ${WHO[c.buyer]}` : `اللعب حكم ${SUIT[c.trump]}، المشتري ${WHO[c.buyer]}`, 7000);
   }
-  if (cheating()) { const old = new Set(violations(before).map(claimKey)), fresh = violations(s).filter(c => !old.has(claimKey(c))); if (fresh.length) toast(fresh.map(caught).join('، '), 12000, 'alert'); }
+  if (tool('fouls')) { const old = new Set(violations(before).map(claimKey)), fresh = violations(s).filter(c => !old.has(claimKey(c))); if (fresh.length) toast(fresh.map(c => caught(c) + (c.accused === ME && tool('safe') ? (provable(s, ME) ? '، وتنكشف عليك' : '، وما يقدرون يثبتونها') : '')).join('، '), 12000, 'alert'); }
   if (!online) save(); render(); schedule();
 }
 function announce(seat, a, before) {
@@ -92,7 +97,7 @@ function step() {
   if (!game || sheetOpen || $('game').hidden) return;
   if (showing) { showing = null; render(); return schedule(350); }
   const s = game.state;
-  if (s.phase === 'await_deal') { order = []; if (online) return; return system({ type: 'deal', deck: shuffledDeck() }); }
+  if (s.phase === 'await_deal') { order = []; if (online) return; return system({ type: 'deal', deck: newDeck() }); }
   if (s.phase === 'round_end' || s.phase === 'match_end') { if (!online?.data.you.ready) resultSheet(); return; }
   if (s.phase === 'decision' && now().waiting[0] === ME) return decisionSheet();
   if (s.phase === 'claiming' && s.claimant === ME) return claimSheet();
@@ -131,9 +136,14 @@ function layout(v) {
   // أوراق الخصوم والخوي من ظهرها
   for (const seat of [1, 2, 3]) {
     const [fx, fy, fr] = fanAt(seat), n = v.counts[seat], w = G.side;
-    if (cheating()) {
+    if (tool('cards')) {
       const r = seat === 2 ? 0 : fr, a = (r * Math.PI) / 180, W = w * 1.2, inset = seat === 1 ? -14 : seat === 3 ? 14 : 0;
-      sorted(game.state.hands[seat]).forEach((c, i) => { const along = (i - (n - 1) / 2) * Math.min(20, 136 / n); put('o' + c, c, fx + inset + Math.cos(a) * along, fy + (seat === 2 ? 14 : 0) + Math.sin(a) * along, W, r, 5 + i, { from: [G.cx, G.cy, 0] }); });
+      if (zoom === seat) {
+        const zw = Math.min(G.cw, (G.W - 24) / 3), gap = Math.min(zw * 0.86, (Math.min(G.W, 760) - 20 - zw) / Math.max(1, n - 1));
+        sorted(game.state.hands[seat]).forEach((c, i) => put('o' + c, c, G.cx + (i - (n - 1) / 2) * gap, G.cy, zw, 0, 52 + i, { peek: seat }));
+        continue;
+      }
+      sorted(game.state.hands[seat]).forEach((c, i) => { const along = (i - (n - 1) / 2) * Math.min(20, 136 / n); put('o' + c, c, fx + inset + Math.cos(a) * along, fy + (seat === 2 ? 14 : 0) + Math.sin(a) * along, W, r, 5 + i, { peek: seat, from: [G.cx, G.cy, 0] }); });
       continue;
     }
     for (let i = 0; i < n; i++) {
@@ -142,7 +152,7 @@ function layout(v) {
     }
   }
   // يدي
-  order = [...order.filter(c => v.hand.includes(c)), ...v.hand.filter(c => !order.includes(c))];
+  order = [...order.filter(c => v.hand.includes(c)), ...v.hand.filter(c => !order.includes(c))]; if (cfg.tidy) order = sorted(order);
   order.forEach((c, i) => { const h = handSlot(i, order.length); put(c, c, h.x, h.y - (sel.has(c) ? 24 : 0), G.cw, h.r, 60 + i, { mine: true, from: [G.cx, G.cy, 0] }); });
   // المكشوفة والرزمة
   if (['bid1', 'bid2', 'confirm', 'doubling'].includes(v.phase)) {
@@ -160,7 +170,7 @@ function layout(v) {
 const move = (e, x, y, r, w) => { e.style.transform = `translate(${x - w / 2}px, ${y - w * 0.7}px) rotate(${r}deg)`; };
 function render() {
   if (!game || $('game').hidden) return;
-  const v = now(), L = layout(v), keep = new Set(L.map(l => l.key)), T = v.record.tricks;
+  const v = now(), tip = tips(v), L = layout(v), keep = new Set(L.map(l => l.key)), T = v.record.tricks;
   const swept = T.length > 1 && T.at(-1).plays.length === 0 ? T.at(-2) : v.phase === 'last_window' ? T.at(-1) : null;
   for (const [k, e] of els) if (!keep.has(k)) {
     els.delete(k);
@@ -171,21 +181,22 @@ function render() {
   for (const l of L) {
     let e = els.get(l.key);
     if (!e) {
-      e = el(l.mine ? 'button' : 'div', { className: 'card' }); e.style.backgroundImage = `url("${img(l.card ?? 'back')}")`;
+      e = el(l.mine || l.peek ? 'button' : 'div', { className: 'card' }); e.style.backgroundImage = `url("${img(l.card ?? 'back')}")`;
       if (l.from) { e.style.width = `${l.w}px`; e.style.height = `${l.w * 1.4}px`; move(e, ...l.from, l.w); }
-      $('cards').append(e); els.set(l.key, e); if (l.mine) grip(e, l.card); if (l.from) e.getBoundingClientRect();
+      $('cards').append(e); els.set(l.key, e); if (l.mine) grip(e, l.card); if (l.peek) e.onclick = () => zoomIn(l.peek); if (l.from) e.getBoundingClientRect();
     }
     if (e.classList.contains('drag')) continue;
     e.style.width = `${l.w}px`; e.style.height = `${l.w * 1.4}px`; e.style.zIndex = l.z; move(e, l.x, l.y, l.r, l.w);
     e.classList.toggle('mine', !!l.mine); e.classList.toggle('pick', (revealing !== null && sel.has(l.card)) || (!!showing && T[showing.trick].plays.some(p => p.card === l.card && p.seat === T[showing.trick].winner)));
-    if (l.card) { e.setAttribute('aria-label', name(l.card)); if (!l.mine) { e.setAttribute('role', 'img'); e.tabIndex = -1; } }
+    e.classList.toggle('tip', !!l.mine && tip.best === l.card); e.classList.toggle('risk', !!l.mine && tip.risk.includes(l.card));
+    if (l.card) { e.setAttribute('aria-label', name(l.card)); if (!l.mine && !l.peek) { e.setAttribute('role', 'img'); e.tabIndex = -1; } }
   }
   plates(v); bar(v); actions(v);
 }
 function plates(v) {
   const box = $('plates'), wait = v.waiting; box.replaceChildren();
   for (const seat of [0, 1, 2, 3]) {
-    const [x, y] = seat === ME ? [G.cx, 0] : seat === 2 ? [G.cx, G.top + G.side * 1.42 + (cheating() ? 32 : 12)] : [seat === 1 ? G.W - 46 : 46, G.cy + (cheating() ? 104 : 76)];
+    const [x, y] = seat === ME ? [G.cx, 0] : seat === 2 ? [G.cx, G.top + G.side * 1.42 + (tool('cards') ? 32 : 12)] : [seat === 1 ? G.W - 46 : 46, G.cy + (tool('cards') ? 104 : 76)];
     if (seat !== ME) {
       const p = el('div', { className: 'plate' + (!showing && wait.includes(seat) ? ' turn' : '') + (online && person(seat) && !person(seat).online ? ' off' : '') }, WHO[seat], v.dealer === seat && !v.result ? el('em', { textContent: 'موزع' }) : null, v.contract?.buyer === seat ? el('em', { className: 'b', textContent: 'مشتري' }) : null);
       p.style.left = `${x}px`; p.style.top = `${y}px`; box.append(p);
@@ -209,7 +220,7 @@ function bar(v) {
 }
 const btn = (text, fn, cls = '', suit) => { const b = el('button', { className: `btn ${cls}`, onclick: fn }, suit ? el('img', { src: suitImg(suit), alt: '' }) : null, text); if (cls.includes('toggle')) b.setAttribute('aria-pressed', cls.includes('on')); return b; };
 function actions(v) {
-  const box = $('actions'), out = [], mine = v.waiting.includes(ME) && !showing, act = a => () => send(ME, a), hint = t => out.push(el('p', {}, el('span', { textContent: t })));
+  const box = $('actions'), extra = tips(v), out = [], mine = v.waiting.includes(ME) && !showing, act = a => () => send(ME, a), hint = t => out.push(el('p', {}, el('span', { textContent: t })));
   if (mine && (v.phase === 'bid1' || v.phase === 'bid2')) {
     const second = v.phase === 'bid2';
     hint(v.bid ? `${WHO[v.bid.seat]} قال ${v.bid.call === 'hokm' ? 'حكم' : v.bid.call === 'sun' ? 'صن' : 'أشكل'}. تزيد؟` : second ? 'الشراء الثاني' : 'الشراء الأول');
@@ -235,7 +246,6 @@ function actions(v) {
     if (showing) { const w = T[showing.trick].winner; hint(w === ME ? 'أخذتها أنت' : `أخذها ${WHO[w]}`); }
     else if (v.phase === 'last_window') hint(`الحساب بعد ${Math.max(0, Math.ceil((lastWindow - Date.now()) / 1000))}`);
     else if (mine) hint('دورك');
-    if (cheating() && !showing) myHints(v).forEach(hint);
     if (v.phase === 'play') {
       if (t === 0 && !played) out.push(btn('مشروع', projectSheet));
       if (t > 0 && t < 3 && !played && v.projectTeam === 0) v.record.declarations.forEach((d, i) => { if (d.seat === ME && !d.revealed && t <= revealLimit(v, i)) out.push(btn(`افرش ${KIND[d.kind]}`, () => { if (showing) { showing = null; } revealing = i; sel.clear(); clearTimeout(timer); render(); })); });
@@ -245,14 +255,23 @@ function actions(v) {
       }
     }
     if (canClaim(v, ME)) out.push(btn('قيد', askClaim, 'main'));
-    if (cheating()) out.push(btn('غش', cheatSheet));
+    if (cheating()) { const b = btn('•', cheatSheet, 'dot'); b.setAttribute('aria-label', 'غش'); out.push(b); }
     if (v.phase === 'last_window' && !showing) out.push(btn('احسب', () => { if (online) return online.data.you.ready ? toast('ننتظر الباقين') : online.net.send({ t: 'ready' }); lastWindow = 0; step(); }));
   }
-  if (revealing === null && v.hand.length > 1 && ['bid1', 'bid2', 'doubling', 'play'].includes(v.phase) && !(mine && v.phase.startsWith('bid'))) out.push(btn('رتّب', sortHand));
+  if (revealing === null && !cfg.tidy && v.hand.length > 1 && ['bid1', 'bid2', 'doubling', 'play'].includes(v.phase) && !(mine && v.phase.startsWith('bid'))) out.push(btn('رتّب', sortHand));
+  if (!showing && revealing === null) { const at = out.findLastIndex(e => e.tagName === 'P') + 1; out.splice(at, 0, ...extra.hints.map(t => el('p', { className: 'tipline' }, el('span', { textContent: t }))), extra.count ? el('p', { className: 'count' }, el('span', { textContent: extra.count })) : ''); }
   box.replaceChildren(...out);
 }
-function sorted(hand) { const t = game.state.record.trump; return ['S', 'H', 'C', 'D'].flatMap(s => hand.filter(c => suitOf(c) === s).sort((a, b) => strength(b, t) - strength(a, t))); }
-function sortHand() { order = sorted(order); render(); }
+/** الحكم المعروف الآن: قبل بداية اللعب يكون في العقد أو في آخر مزايدة */
+const trumpNow = () => { const s = game.state; return s.contract ? s.contract.trump : s.bid?.call === 'hokm' ? s.bid.suit : null; };
+/** الأقوى أولًا في كل نوع، والألوان متبادلة حتى لو نقص نوع */
+function sorted(hand) {
+  const t = trumpNow(), has = l => l.filter(s => hand.some(c => suitOf(c) === s)), b = has(['S', 'C']), r = has(['H', 'D']), [x, y] = r.length > b.length ? [r, b] : [b, r];
+  return [x[0], y[0], x[1], y[1]].filter(Boolean).flatMap(s => hand.filter(c => suitOf(c) === s).sort((a, b) => strength(b, t) - strength(a, t)));
+}
+/** يبقى الورق مرتبًا بعدها حتى ترتبه بيدك */
+function sortHand() { cfg.tidy = true; save(); render(); }
+function zoomIn(seat) { clearTimeout(zoomTimer); zoom = zoom === seat ? null : seat; if (zoom) zoomTimer = setTimeout(() => { zoom = null; render(); }, 6000); render(); }
 
 // ───────── اللمس والسحب: لمستان أو سحب لفوق للعب، وسحب جانبي للترتيب
 function grip(e, card) {
@@ -272,7 +291,7 @@ function grip(e, card) {
     if (!dragged) return;
     if (g.dy < -G.ch * 0.55 && revealing === null) { if (!playCard(card)) render(); return; }
     const n = order.length, to = [...Array(n).keys()].reduce((a, b) => (Math.abs(handSlot(b, n).x - g.x1) < Math.abs(handSlot(a, n).x - g.x1) ? b : a));
-    order.splice(order.indexOf(card), 1); order.splice(to, 0, card); skip = Date.now(); render();
+    order.splice(order.indexOf(card), 1); order.splice(to, 0, card); if (cfg.tidy) { cfg.tidy = false; save(); } skip = Date.now(); render();
   };
   let skip = 0;
   e.addEventListener('pointerup', end(true)); e.addEventListener('pointercancel', end(false));
@@ -396,7 +415,7 @@ function resultSheet() {
     const t = el('table'), line = (a, x, tag = 'td') => t.append(el('tr', {}, ...[a, ...x].map(k => el(tag, { textContent: k }))));
     line('', ['لنا', 'لهم'], 'th'); if (r.reason !== 'qaid') line('الأبناط', r.totals); line('المجموع', s.scores); b.append(t);
     if (online) return void b.append(row(...(end ? [btn('تغيير المقاعد', () => online.net.send({ t: 'lobby' })), btn('صكة جديدة', () => online.net.send({ t: 'start' }), 'main')] : [btn('اليد الجاية', () => { closeQuiet(); online.data.you.ready = true; online.net.send({ t: 'ready' }); render(); }, 'main')])), end ? row(btn('اطلع من الجلسة', leaveRoom)) : '');
-    b.append(row(end ? btn('صكة جديدة', () => { closeQuiet(); start(); }, 'main') : btn('اليد الجاية', () => { closeQuiet(); order = []; sel.clear(); showing = null; system({ type: 'deal', deck: shuffledDeck() }); }, 'main')), end ? row(btn('الرئيسية', () => { closeQuiet(); game = null; save(); home(); })) : '');
+    b.append(row(end ? btn('صكة جديدة', () => { closeQuiet(); start(); }, 'main') : btn('اليد الجاية', () => { closeQuiet(); order = []; sel.clear(); showing = null; system({ type: 'deal', deck: newDeck() }); }, 'main')), end ? row(btn('الرئيسية', () => { closeQuiet(); game = null; save(); home(); })) : '');
   }, { closable: false });
 }
 function closeQuiet() { sheetOpen = false; forced = null; $('sheet').hidden = $('veil').hidden = true; }
@@ -412,20 +431,15 @@ function menuSheet() {
     const T = game.state.record.tricks.filter(t => t.winner !== null).at(-1);
     if (T && ['play', 'last_window'].includes(game.state.phase)) s.append(el('h3', { textContent: `آخر أكلة، أخذها ${WHO[T.winner]}` }), el('div', { className: 'trick' }, ...T.plays.map(p => el('figure', {}, el('img', { src: img(p.card), alt: name(p.card) }), WHO[p.seat]))));
     s.append(row(btn('كيف ألعب؟', helpSheet), btn('النشرة', scoreSheet)));
-    if (online) return void s.append(row(btn('أرسل الرابط', share), btn('اطلع من الجلسة', leaveRoom)), row(btn('كمّل', closeSheet, 'main')));
-    s.append(row(btn('اطلع للرئيسية', () => { closeQuiet(); home(); }), btn('كمّل', closeSheet, 'main')));
-    s.append(el('button', { className: 'faint', textContent: 'غش', onclick: cheatSheet }));
+    const cheat = el('button', { className: 'faint', textContent: 'غش', onclick: cheatSheet });
+    if (online) return void s.append(row(btn('أرسل الرابط', share), btn('اطلع من الجلسة', leaveRoom)), row(btn('كمّل', closeSheet, 'main')), cheat);
+    s.append(row(btn('اطلع للرئيسية', () => { closeQuiet(); home(); }), btn('كمّل', closeSheet, 'main')), cheat);
   });
 }
-// ───────── الغش: يعمل لأن اللعب كله على جهاز اللاعب. لا مكان له في اللعب الأونلاين، فالسيرفر لا يرسل ورق غيرك
-const SECRET = 'e7587adabc990460c5533679e0eef8106af85b7946dfd815b071790aed017076';
-async function isSecret(t) {
-  const x = t.trim().toUpperCase().replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
-  return [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('baloot:' + x)))].map(b => b.toString(16).padStart(2, '0')).join('') === SECRET;
-}
+// ───────── الغش: على الجهاز من حالة اللعب، وفي الجلسة من السيرفر بعد كلمة السر. لا يظهر منه شيء عند الباقين
 /** كل المخالفات الواقعة في اليد، بالأيدي الحقيقية */
 function violations(s) {
-  if (!s.original[0].length) return [];
+  if (!s.original?.[0].length) return [];
   const ok = c => judge(s.record, s.original, c, s.rules).valid;
   return [...s.record.tricks.flatMap((t, trick) => t.plays.flatMap(p => categoriesFor(s.record.mode).filter(k => k !== 'false_project').map(category => ({ category, accused: p.seat, trick })))),
     ...s.record.declarations.map((d, declaration) => ({ category: 'false_project', accused: d.seat, declaration }))].filter(ok);
@@ -446,18 +460,50 @@ function myHints(v) {
   }
   return out;
 }
+/** نصائح الدور. تُحسب مرة لكل دور لأن فيها تجارب عشوائية */
+let tipKey = '', tipVal = null;
+function tips(v) {
+  const none = { hints: [], best: null, risk: [], count: '' }; if (!cheating() || showing || revealing !== null) return none;
+  const g = game.state, key = JSON.stringify([v.round, v.turnId, v.phase, v.hand, v.waiting, cfg.tools]); if (key === tipKey) return tipVal;
+  const out = { ...none, hints: [], risk: [] }, mine = v.waiting.includes(ME), T = v.record.tricks, say = r => `تقريبًا ${r.points[0]} لنا و${r.points[1]} لهم`;
+  const bids = { hands: g.hands, deck: g.deck, exposed: v.exposed, dealer: v.dealer };
+  if (mine && ['bid1', 'bid2', 'confirm'].includes(v.phase)) {
+    if (tool('buy')) {
+      if (v.phase === 'confirm') { const H = finalHands(bids, ME), [h, s] = ['hokm', 'sun'].map(mode => outlook(H, v.dealer, { mode, trump: mode === 'hokm' ? v.bid.suit : null, buyer: ME })), up = s.win >= 0.6 && s.points[0] - s.points[1] > h.points[0] - h.points[1]; out.hints.push(`${up ? 'حوّلها صن' : 'كمّل حكم'}، ${say(up ? s : h)}`); }
+      else { const a = adviseBid(bids, ME, v.bid ? [] : v.phase === 'bid2' ? SUITS.filter(s => s !== suitOf(v.exposed)) : [suitOf(v.exposed)]); out.hints.push(a.call === 'pass' ? 'لا تشتري' : `اشتر ${a.call === 'sun' ? 'صن' : `حكم ${SUIT[a.suit]}`}، ${say(a)}`); }
+    }
+    if (tool('next')) out.hints.push(`يجيك لو اشتريت: ${finalHands(bids, ME)[ME].slice(6).map(name).join('، ')}`);
+  }
+  if (mine && v.phase === 'doubling' && tool('dbl')) {
+    const c = v.contract, r = outlook(finalHands(bids, c.taker), v.dealer, c, 1, 24), win = teamOf(c.buyer) === teamOf(ME) ? r.win : 1 - r.win;
+    out.hints.push(win >= 0.65 ? `${v.level === 1 ? 'دبّل' : 'زيد'}، غالبًا تفوزون` : win >= 0.45 ? 'لا تزيد، اليد متقاربة' : 'لا تزيد، غالبًا هم يفوزون');
+  }
+  if (v.phase === 'play') {
+    const t = T.length - 1, before = !T[t].plays.some(p => p.seat === ME);
+    if (tool('mine')) out.hints.push(...myHints(v));
+    if (tool('theirs') && t === 0 && before) for (const seat of [1, 3]) { const p = bestProjects(g.original[seat], v.record.mode); if (p.length) out.hints.push(`${WHO[seat]} عنده ${p.map(projectText).join(' و')}`); }
+    if (mine && (tool('best') || tool('kaboot'))) { const a = adviseCard({ hands: g.hands, record: v.record, locked: v.locked, contract: v.contract }, ME); if (tool('best') || a.kaboot) out.best = a.card; if (a.kaboot && tool('kaboot')) out.hints.push('كبوت لكم، امش مع الورقة الذهبية'); }
+    if (mine && tool('safe')) { out.risk = riskyCards(v, ME, v.hand); if (out.risk.length) out.hints.push('الورقة الحمراء تكشف قطعتك'); }
+    if (tool('count') && t > 0) { const n = [0, 0]; T.forEach(x => { if (x.winner !== null) n[teamOf(x.winner)] += x.plays.reduce((q, p) => q + points(p.card, v.record.trump), 0); }); out.count = `أبناطنا ${n[0]}، أبناطهم ${n[1]}، والنص ${v.record.trump ? 81 : 65}`; }
+  }
+  tipKey = key; return (tipVal = out);
+}
 const caught = c => { const card = game.state.record.tricks[c.trick]?.plays.find(p => p.seat === c.accused)?.card; return `${WHO[c.accused]} ${CLAIM[c.category]}${card ? ` (${name(card)})` : ''}`; };
-function setCheat(on) { cfg.cheat = on; save(); closeSheet(); }
+const tellServer = () => { if (online) online.net.send(cfg.cheat ? { t: 'cheat', pass: cfg.pass, luck: cfg.tools.luck || null } : { t: 'cheat' }); };
+function setCheat(on, pass = '') { cfg.cheat = on; cfg.pass = pass; hidden = false; zoom = null; save(); tellServer(); closeSheet(); if (game) render(); }
 function cheatSheet() {
-  if (!cfg.cheat) return sheet('كلمة السر', s => {
+  if (!cfg.cheat || !cfg.pass) return sheet('كلمة السر', s => {
     const i = el('input', { className: 'secret', type: 'text', autocomplete: 'off', spellcheck: false, dir: 'ltr' }), msg = el('p', { className: 'wrong' });
     i.setAttribute('aria-label', 'كلمة السر'); i.setAttribute('autocapitalize', 'characters'); i.setAttribute('autocorrect', 'off'); msg.setAttribute('role', 'alert');
-    const go = async () => { if (await isSecret(i.value)) { setCheat(true); toast('الورق مكشوف لك'); } else { msg.textContent = 'كلمة السر غلط'; i.select(); } };
+    const go = async () => { if (await isSecret(i.value)) { setCheat(true, normalSecret(i.value)); toast('الغش شغال. المس اسم الحكم فوق يختفي كل شي، والمسه ثاني يرجع', 9000); } else { msg.textContent = 'كلمة السر غلط'; i.select(); } };
     i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
     s.append(i, msg, row(btn('رجوع', closeSheet), btn('ادخل', go, 'main'))); setTimeout(() => i.focus());
   });
   sheet('غش', s => {
-    const g = game?.state, live = g && !$('game').hidden;
+    const g = game?.state, live = g?.hands && !$('game').hidden, box = el('div', { className: 'tools' }), luck = el('div', { className: 'opts' });
+    for (const [k, t, d] of TOOLS) box.append(el('label', { className: 'switch' }, el('span', { textContent: t }), el('input', { type: 'checkbox', checked: cfg.tools[k] ?? !!d, onchange: e => { cfg.tools[k] = e.target.checked; save(); } })));
+    for (const [k, t] of Object.entries(LUCK)) { const b = el('button', { textContent: t, onclick: () => { cfg.tools.luck = k; for (const x of luck.children) x.setAttribute('aria-pressed', x === b); save(); tellServer(); } }); b.setAttribute('aria-pressed', (cfg.tools.luck ?? '') === k); luck.append(b); }
+    s.append(el('h3', { textContent: 'المميزات' }), box, el('h3', { textContent: 'حظك في التوزيعة الجاية' }), luck, para('المس اسم الحكم فوق الطاولة يختفي كل شي، والمسه ثاني يرجع.'));
     if (live) {
       for (const seat of [2, 1, 3]) if (g.hands[seat].length) s.append(el('h3', { textContent: WHO[seat] }), el('div', { className: 'peek' }, ...sorted(g.hands[seat]).map(c => el('img', { src: img(c), alt: name(c) }))));
       const hold = g.original[ME].length ? bestProjects(g.original[ME], g.record.mode) : [];
@@ -469,7 +515,7 @@ function cheatSheet() {
         const can = teamOf(c.accused) !== teamOf(ME) && !done.has(claimKey(c)) && ['play', 'last_window'].includes(g.phase);
         s.append(el('div', { className: 'foul' }, el('span', { textContent: caught(c) }), can ? btn('قيّد عليه', () => { closeQuiet(); showing = null; if (!send(ME, { type: 'claim', claim: c })) schedule(); }, 'main') : null));
       }
-    } else s.append(para('الغش شغال. ابدأ صكة ويطلع لك ورق الكل.'));
+    }
     s.append(row(btn('وقّف الغش', () => setCheat(false)), btn('كمّل', closeSheet, 'main')));
   });
 }
@@ -534,7 +580,7 @@ function join(code, who) {
   online = { code, data: null, busy: false, at: 0, clock: setInterval(countdown, 1000), net: connect(code, who, {
     onSync, onGone: () => { cfg.room = null; quitRoom(false); toast('هذي الجلسة انتهت. افتح جلسة جديدة', 7000); },
     onNo: c => { online.busy = false; if (c === 'full' && !online.data) { quitRoom(false); } toast(REJECT[c] ?? 'ما تقدر الحين'); if (game) render(); },
-    onLink: ok => { if (!online) return; online.busy = false; if (!ok && !online.down) { online.down = true; if (online.data) toast('انقطع الاتصال، نحاول نرجعك', 15000, 'alert link'); } else if (ok && online.down) { online.down = false; document.querySelector('.note.link')?.remove(); } }
+    onLink: ok => { if (!online) return; if (!ok) online.told = false; online.busy = false; if (!ok && !online.down) { online.down = true; if (online.data) toast('انقطع الاتصال، نحاول نرجعك', 15000, 'alert link'); } else if (ok && online.down) { online.down = false; document.querySelector('.note.link')?.remove(); } }
   }) };
   cfg.room = code; save();
 }
@@ -550,7 +596,8 @@ function onSync(m) {
   if (!m.view) { if (game) { closeQuiet(); reset(); game = null; } if (forced) closeQuiet(); $('game').hidden = true; $('lobby').hidden = false; return lobby(); }
   if (old?.view) for (const i of [1, 2, 3]) { const a = old.seats[(m.you.seat + i) % 4], b = person(i); if (a && b && a.name === b.name && a.online !== b.online) toast(b.online ? `${b.name} رجع` : `${b.name} انقطع`); else if (b && !a) toast(`${b.name} دخل`); else if (a && !b) toast(`${a.name} طلع، والكمبيوتر مكانه`); }
   if (m.you.away && !old?.you.away) toast('طولت، والكمبيوتر يلعب عنك. المس الشاشة ترجع', 15000, 'alert');
-  const prev = game?.state, live = !!prev && !$('game').hidden; game = { state: m.view };
+  const prev = game?.state, live = !!prev && !$('game').hidden; game = { state: { ...m.view, ...m.spy } };
+  if (cfg.cheat && cfg.pass && !m.spy && !online.told) { online.told = true; tellServer(); }
   if (m.view.phase === 'last_window' || prev?.phase === 'last_window') lastWindow = Date.now() + (m.left ?? 0);
   // نافذة إلزامية فات وقتها
   if (sheetOpen && forced && (forced !== m.view.phase || (forced !== 'match_end' && forced !== 'round_end' && !m.view.waiting.includes(ME)))) closeQuiet();
@@ -596,6 +643,7 @@ for (const [k, t] of Object.entries(LEVEL)) { const i = el('input', { type: 'rad
 $('slips').checked = cfg.slips; $('slips').onchange = e => { cfg.slips = e.target.checked; save(); };
 ['KS', 'JH', 'AS', 'QD', 'KC'].forEach((c, i) => { const e = el('img', { src: img(c), alt: '' }); e.style.transform = `rotate(${(i - 2) * 13}deg)`; $('homeFan').append(e); });
 $('start').onclick = start; $('friends').onclick = newRoom; $('resume').onclick = table; $('help').onclick = helpSheet; $('score').onclick = scoreSheet; $('menu').onclick = menuSheet; $('extra').onclick = cheatSheet;
+$('deal').onclick = () => { if (cfg.cheat && game) { hidden = !hidden; zoom = null; render(); } };
 let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(resize, 120); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) schedule(); });
 resize(); home();

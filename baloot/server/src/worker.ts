@@ -1,5 +1,6 @@
 // @ts-expect-error توفرها بيئة Cloudflare
 import { DurableObject } from 'cloudflare:workers';
+import { isSecret } from '../../engine/src/index.ts';
 import { TIME, Table } from './table.ts';
 import type { Message, Saved, Sync } from './table.ts';
 
@@ -78,7 +79,10 @@ export class Room extends DurableObject {
       if (token || typeof m.token !== 'string' || !/^[0-9a-f]{32}$/.test(m.token)) no = 'malformed';
       else { token = m.token; w.serializeAttachment({ token }); no = t.join(token, m.name, now); if (no) w.serializeAttachment(null); }
     } else if (!token) no = 'hello';
-    else no = t.handle(token, m, now);
+    else if (m.t === 'cheat') {
+      const on = m.pass !== undefined; no = on && !(await isSecret(m.pass)) ? 'secret' : t.cheat(token, on, m.luck);
+      if (!no) for (const x of this.sockets()) if (x.deserializeAttachment()?.token === token) this.push(x, null, now);
+    } else no = t.handle(token, m, now);
     if (no) w.send(JSON.stringify({ t: 'no', code: no }));
     if (m.t === 'leave' && !no) { for (const x of this.sockets()) if (x.deserializeAttachment()?.token === token) x.close(4001, 'left'); }
     await this.save();

@@ -80,3 +80,10 @@ test('مدخلات مشوهة وتكرار: ترفض ولا تكسر', () => {
   for (const m of [{ t: 'act' }, { t: 'act', id: 'a', turnId: 1, action: null }, { t: 'act', id: 'a', turnId: 1, action: { type: 'deal', deck: DECK } }, { t: 'act', id: 'a', turnId: 1, action: { type: 'claim', claim: { accused: '1' } } }, { t: 'act', id: 'a', turnId: 1, action: { type: 'close_window' } }, { t: 'sit', seat: '__proto__' }, { t: 'zz' }, { t: 'ready' }]) assert.notEqual(w.do(1, m as never), null, JSON.stringify(m));
   assert.equal(w.table.d.n, n); assert.equal(w.table.handle(tok(9), { t: 'start' }, w.now), 'hello');
 });
+test('الغش: ورق الكل لصاحبه وحده مدارًا على مقعده، ولا أثر له عند غيره، ويقف إذا وقفه', () => {
+  const w = new World(); w.join(1); w.join(2); w.do(2, { t: 'sit', seat: 1 }); w.do(1, { t: 'start' });
+  const other = JSON.stringify(w.table.sync(tok(1), null, w.now)); assert.equal(w.table.cheat(tok(9), true, null), 'hello'); assert.equal(w.table.cheat(tok(2), true, 'sun'), null);
+  assert.equal(JSON.stringify(w.table.sync(tok(1), null, w.now)), other); assert.ok(!other.includes('spy'));
+  const s = w.table.sync(tok(2), null, w.now), g = w.table.d.state!; assert.deepEqual(s.spy!.hands, [g.hands[1], g.hands[2], g.hands[3], g.hands[0]]); assert.deepEqual(s.spy!.hands[0], s.view!.hand); assert.equal(s.spy!.deck.length, 11);
+  assert.equal(w.do(2, { t: 'cheat' } as Message), 'malformed'); w.table.cheat(tok(2), false, null); assert.equal(w.table.sync(tok(2), null, w.now).spy, undefined);
+});
