@@ -47,13 +47,13 @@ function after(before) {
   if (s.phase === 'last_window' && before.phase !== 'last_window') lastWindow = Date.now() + 8000;
   if (before.phase === 'compare' && s.phase === 'play' && s.projectTeam !== null) toast(s.projectTeam === 0 ? 'مشروعكم أعلى' : 'مشروعهم أعلى');
   if (s.phase === 'play' && before.phase !== 'play' && !s.record.tricks[0].plays.length && before.phase !== 'decision') bubbles.clear();
-  if (s.claims.length > before.claims.length && s.claims.at(-1).verdict.penalty === 'void') toast('القيد صحيح: البلوت ما ينحسب لهم', 3000);
+  if (s.claims.length > before.claims.length && s.claims.at(-1).verdict.penalty === 'void') toast('القيد صحيح: البلوت ما ينحسب لهم', 7000);
   if (s.contract && !before.contract) {
     // أهم معلومة في اليد: صن أو حكم. وأوضحها إذا طلبت حكم وصارت صن
     const c = s.contract, mineLost = c.mode === 'sun' && c.buyer !== ME && s.bids.some(b => b.seat === ME && b.call === 'hokm');
-    toast(mineLost ? `${WHO[c.buyer]} أخذها صن فوق حكمك. ما فيه حكم` : c.mode === 'sun' ? `اللعب صن، المشتري ${WHO[c.buyer]}` : `اللعب حكم ${SUIT[c.trump]}، المشتري ${WHO[c.buyer]}`, 3200);
+    toast(mineLost ? `${WHO[c.buyer]} أخذها صن فوق حكمك. ما فيه حكم` : c.mode === 'sun' ? `اللعب صن، المشتري ${WHO[c.buyer]}` : `اللعب حكم ${SUIT[c.trump]}، المشتري ${WHO[c.buyer]}`, 7000);
   }
-  if (cfg.cheat) { const old = new Set(violations(before).map(claimKey)), fresh = violations(s).filter(c => !old.has(claimKey(c))); if (fresh.length) toast(fresh.map(caught).join('، '), 4500); }
+  if (cfg.cheat) { const old = new Set(violations(before).map(claimKey)), fresh = violations(s).filter(c => !old.has(claimKey(c))); if (fresh.length) toast(fresh.map(caught).join('، '), 12000, 'alert'); }
   save(); render(); schedule();
 }
 function announce(seat, a, before) {
@@ -287,7 +287,7 @@ function playCard(card) {
 // ───────── النوافذ
 let lastFocus = null;
 function sheet(title, build, { closable = true } = {}) {
-  const s = $('sheet'); clearTimeout(timer); if (!sheetOpen) lastFocus = document.activeElement; sheetOpen = true;
+  const s = $('sheet'); clearTimeout(timer); $('toast').replaceChildren(); if (!sheetOpen) lastFocus = document.activeElement; sheetOpen = true;
   s.className = ''; s.replaceChildren(el('h2', { id: 'sheetTitle', textContent: title })); build(s); s.hidden = $('veil').hidden = false; s.scrollTop = 0; s.focus();
   $('veil').onclick = closable ? closeSheet : null; s.onkeydown = e => { if (e.key === 'Escape' && closable) closeSheet(); };
 }
@@ -471,12 +471,19 @@ function helpSheet() {
     'البرقية: خويك رمى لك إكة وأنت آكل في الصن؟ يعني كل ورقه ياكل، ارجع له بنفس النوع.',
     'أول فريق يوصل 152 ياخذ الصكة.'].map(t => el('li', { textContent: t }))), row(btn('فهمت', closeSheet, 'main'))));
 }
-let toastTimer = 0;
-function toast(t, ms = 2000) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => e.classList.remove('show'), ms); }
+/** رسالة فوق الطاولة: تبقى مدتها أو حتى يقفلها اللاعب، ولا تمسحها رسالة بعدها */
+function toast(t, ms = 3500, cls = '') {
+  const box = $('toast'); for (const e of [...box.children]) if (e.dataset.t === t) e.remove();
+  const e = el('div', { className: `note ${cls}` }, el('span', { textContent: t })), x = el('button', { onclick: () => e.remove() });
+  x.setAttribute('aria-label', 'إغلاق'); x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  e.dataset.t = t; e.append(x); box.append(e); setTimeout(() => e.remove(), ms);
+  // الأقدم العادي يخرج أولًا، وتنبيه المخالفة يبقى
+  while (box.children.length > 2) (box.querySelector('.note:not(.alert):not(:last-child)') ?? box.firstChild).remove();
+}
 
 // ───────── التشغيل
 function reset() { for (const e of els.values()) e.remove(); els.clear(); $('cards').replaceChildren(); bubbles.clear(); order = []; sel.clear(); showing = revealing = bench = null; armed = { akka: false, baloot: false }; }
-function home() { clearTimeout(timer); reset(); $('game').hidden = true; $('home').hidden = false; $('resume').hidden = !game; $('start').className = game ? 'btn' : 'btn main'; }
+function home() { clearTimeout(timer); reset(); $('toast').replaceChildren(); $('game').hidden = true; $('home').hidden = false; $('resume').hidden = !game; $('start').className = game ? 'btn' : 'btn main'; }
 function table() { reset(); $('home').hidden = true; $('game').hidden = false; measure(); lastWindow = Date.now() + 8000; render(); schedule(400); }
 function start() { game = new Session(randomDealer()); save(); table(); }
 function resize() { measure(); paintCarpet($('carpet'), innerWidth, innerHeight, devicePixelRatio); glasses(); const c = $('cards'); c.style.visibility = 'visible'; render(); }
