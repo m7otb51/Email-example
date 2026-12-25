@@ -648,7 +648,8 @@ function lobby() {
   if (m.you.host && !m.playing) {
     const f = el('fieldset', {}, el('legend', { textContent: 'مستوى الكمبيوتر' }));
     for (const [k, t] of Object.entries(LEVEL)) f.append(el('label', {}, el('input', { type: 'radio', name: 'roomLevel', value: k, checked: k === m.level, onchange: () => net.send({ t: 'cfg', level: k }) }), el('span', { textContent: t })));
-    box.append(f, btn('ابدأ الصكة', () => net.send({ t: 'start' }), 'main'));
+    const slips = el('label', { className: 'switch' }, el('span', {}, 'الكمبيوتر يغلط أحيانًا', el('small', { textContent: 'عشان تصيده وتقيّد عليه' })), el('input', { type: 'checkbox', checked: m.slips, onchange: e => net.send({ t: 'cfg', slips: e.target.checked }) }));
+    box.append(f, slips, btn('ابدأ الصكة', () => net.send({ t: 'start' }), 'main'));
   } else if (y !== null && !m.playing) box.append(el('p', { textContent: `ننتظر ${m.host ?? 'صاحب الجلسة'} يبدأ` }));
   box.append(el('button', { className: 'link', textContent: 'اطلع من الجلسة', onclick: leaveRoom }));
 }
