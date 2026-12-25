@@ -256,7 +256,6 @@ function actions(v) {
       }
     }
     if (canClaim(v, ME)) out.push(btn('قيد', askClaim, 'main'));
-    if (cheating()) { const b = btn('•', cheatSheet, 'dot'); b.setAttribute('aria-label', 'غش'); out.push(b); }
     if (v.phase === 'last_window' && !showing) out.push(btn('احسب', () => { if (online) return online.data.you.ready ? toast('ننتظر الباقين') : online.net.send({ t: 'ready' }); lastWindow = 0; step(); }));
   }
   if (revealing === null && !cfg.tidy && v.hand.length > 1 && ['bid1', 'bid2', 'doubling', 'play'].includes(v.phase) && !(mine && v.phase.startsWith('bid'))) out.push(btn('رتّب', sortHand));
@@ -428,7 +427,7 @@ function scoreSheet() {
   });
 }
 /** لا يظهر إلا لمن فتح الغش من الرئيسية. غيره لا يرى له أثرًا */
-const secretLink = () => (cfg.cheat ? el('button', { className: 'faint', textContent: 'غش', onclick: cheatSheet }) : '');
+const secretLink = () => (cfg.cheat ? btn('خيارات الطاولة', cheatSheet, 'wide') : '');
 function menuSheet() {
   sheet('القائمة', s => {
     const T = game.state.record.tricks.filter(t => t.winner !== null).at(-1);
@@ -515,11 +514,11 @@ function cheatSheet() {
   if (!cfg.cheat || !cfg.pass) return sheet('كلمة السر', s => {
     const i = el('input', { className: 'secret', type: 'text', autocomplete: 'off', spellcheck: false, dir: 'ltr' }), msg = el('p', { className: 'wrong' });
     i.setAttribute('aria-label', 'كلمة السر'); i.setAttribute('autocapitalize', 'characters'); i.setAttribute('autocorrect', 'off'); msg.setAttribute('role', 'alert');
-    const go = async () => { if (await isSecret(i.value)) { setCheat(true, normalSecret(i.value)); toast('الغش شغال. المس اسم الحكم فوق يختفي كل شي، والمسه ثاني يرجع', 9000); } else { msg.textContent = 'كلمة السر غلط'; i.select(); } };
+    const go = async () => { if (await isSecret(i.value)) { setCheat(true, normalSecret(i.value)); toast('اشتغلت. تلقاها في القائمة: خيارات الطاولة', 9000); } else { msg.textContent = 'كلمة السر غلط'; i.select(); } };
     i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
     s.append(i, msg, row(btn('رجوع', closeSheet), btn('ادخل', go, 'main'))); setTimeout(() => i.focus());
   });
-  sheet('غش', s => {
+  sheet('خيارات الطاولة', s => {
     const g = game?.state, live = g?.hands && !$('game').hidden, box = el('div', { className: 'tools' }), luck = el('div', { className: 'opts' });
     for (const [k, t, d] of TOOLS) box.append(el('label', { className: 'switch' }, el('span', { textContent: t }), el('input', { type: 'checkbox', checked: cfg.tools[k] ?? !!d, onchange: e => { cfg.tools[k] = e.target.checked; save(); } })));
     for (const [k, t] of Object.entries(LUCK)) { const b = el('button', { textContent: t, onclick: () => { cfg.tools.luck = k; for (const x of luck.children) x.setAttribute('aria-pressed', x === b); save(); tellServer(); } }); b.setAttribute('aria-pressed', (cfg.tools.luck ?? '') === k); luck.append(b); }
@@ -536,7 +535,7 @@ function cheatSheet() {
         s.append(el('div', { className: 'foul' }, el('span', { textContent: caught(c) }), can ? btn('قيّد عليه', () => { closeQuiet(); showing = null; if (!send(ME, { type: 'claim', claim: c })) schedule(); }, 'main') : null));
       }
     }
-    s.append(row(btn('وقّف الغش', () => setCheat(false)), btn('كمّل', closeSheet, 'main')));
+    s.append(row(btn('وقّف الكل', () => setCheat(false)), btn('كمّل', closeSheet, 'main')));
   });
 }
 function helpSheet() {
@@ -662,7 +661,9 @@ load();
 for (const [k, t] of Object.entries(LEVEL)) { const i = el('input', { type: 'radio', name: 'level', value: k, checked: k === cfg.level, onchange: () => { cfg.level = k; save(); } }); $('levels').append(el('label', {}, i, el('span', { textContent: t }))); }
 $('slips').checked = cfg.slips; $('slips').onchange = e => { cfg.slips = e.target.checked; save(); };
 ['KS', 'JH', 'AS', 'QD', 'KC'].forEach((c, i) => { const e = el('img', { src: img(c), alt: '' }); e.style.transform = `rotate(${(i - 2) * 13}deg)`; $('homeFan').append(e); });
-$('start').onclick = start; $('friends').onclick = newRoom; $('resume').onclick = table; $('help').onclick = helpSheet; $('score').onclick = scoreSheet; $('menu').onclick = menuSheet; $('extra').onclick = cheatSheet;
+$('start').onclick = start; $('friends').onclick = newRoom; $('resume').onclick = table; $('help').onclick = helpSheet; $('score').onclick = scoreSheet; $('menu').onclick = menuSheet;
+// مدخل مخفي: ثلاث لمسات متتالية على اسم اللعبة. لا أثر له في الشاشة
+let knocks = []; document.querySelector('#home h1').addEventListener('click', () => { const t = Date.now(); knocks = [...knocks.filter(x => t - x < 1500), t]; if (knocks.length >= 3) { knocks = []; cheatSheet(); } });
 $('deal').onclick = () => { if (cfg.cheat && game) { hidden = !hidden; zoom = null; render(); } };
 let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(resize, 120); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) schedule(); });
