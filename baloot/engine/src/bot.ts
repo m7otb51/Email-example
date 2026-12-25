@@ -233,3 +233,9 @@ export function decideBot(v: View, level: BotLevel, rng: Rng = Math.random): Act
     default: return null;
   }
 }
+
+/** نسبة السهو في كل ورقة. اللاعب الآلي لا يعلم أنه سها، ولا يتعمد المخالفة. */
+export const SLIP_RATE: Record<BotLevel, number> = { beginner: 0.06, intermediate: 0.035, advanced: 0.018, professional: 0.008 };
+export function withSlip(a: Action, v: View, rate: number, rng: Rng = Math.random): Action {
+  return a.type === 'play' && v.hand.length > 1 && rng() < rate ? { type: 'play', card: pick(v.hand, rng) } : a;
+}

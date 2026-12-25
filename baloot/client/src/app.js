@@ -1,0 +1,378 @@
+import { Session, SLIP_RATE, SUITS, ashkalEligible, decideBot, randomDealer, revealLimit, shuffledDeck, strength, suitOf, teamOf, view, waiting, withSlip } from './engine/index.js';
+import { back, face, pip, uri } from './faces.js';
+import { paintCarpet } from './carpet.js';
+import { tea } from './scene.js';
+
+const $ = id => document.getElementById(id), ME = 0, KEY = 'baloot.v1';
+const WHO = ['أنت', 'يمينك', 'خويك', 'يسارك'];
+const LEVEL = { beginner: 'مبتدئ', intermediate: 'متوسط', advanced: 'متقدم', professional: 'محترف' };
+const SUIT = { S: 'سبيت', H: 'هاص', C: 'شريا', D: 'ديمن' }, RANK = { A: 'إكة', K: 'شايب', Q: 'بنت', J: 'ولد', T: 'عشرة', 9: 'تسعة', 8: 'ثمانية', 7: 'سبعة' };
+const KIND = { sira: 'سرا', fifty: 'خمسين', hundred: 'مية', fourhundred: 'أربعمية' }, RAISE = ['', '', 'دبل', 'ثري', 'فور', 'قهوة'];
+const CLAIM = { revoke: 'قاطع', no_ruff: 'ما دق', no_raise: 'ما كبّر', locked_lead: 'فتح الحكم في المقفول', false_akka: 'إيكة غلط', false_project: 'مشروع غلط', false_baloot: 'بلوت غلط' };
+const REJECT = { not_your_turn: 'مو دورك', wrong_phase: 'مو وقتها', not_available: 'ما تقدر الحين', already_claimed: 'هذا القيد انرفع من قبل', malformed: 'هذا اللاعب ما لعب في الأكلة هذي', stale: 'تغيّر الدور' };
+const name = c => `${RANK[c[0]]} ${SUIT[c[1]]}`;
+const art = new Map(), img = c => art.get(c) ?? art.set(c, uri(c === 'back' ? back() : face(c))).get(c);
+const suitImg = s => uri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${pip(s, 50, 50, 100)}</svg>`);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k !== null && k !== undefined)); return e; };
+
+let game = null, cfg = { level: 'intermediate', slips: true }, order = [], sel = new Set(), armed = { akka: false, baloot: false };
+let showing = null, revealing = null, timer = 0, sheetOpen = false, idSeq = 0, lastWindow = 0;
+const bubbles = new Map(), els = new Map();
+
+// ───────── الحفظ
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ cfg, dealer: game?.dealer, log: game?.log ?? null })); } catch { /* الوضع الخاص */ } }
+function load() {
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (!d) return;
+    if (LEVEL[d.cfg?.level]) cfg = { level: d.cfg.level, slips: d.cfg.slips !== false };
+    if (d.log?.length) { const g = Session.replay(d.dealer, {}, d.log); if (g.state.phase !== 'match_end') { game = g; idSeq = d.log.length; } }
+  } catch { game = null; }
+}
+
+// ───────── سير اللعب
+const now = () => view(game.state, ME);
+function send(seat, action) {
+  const before = game.state, ack = game.submit(seat, { id: `${Date.now()}-${idSeq++}`, turnId: before.turnId, action });
+  if (!ack.ok) { if (seat === ME) toast(action.type === 'kawesh' ? 'ما يحق لك التكويش' : action.akka ? 'الإيكة ما تنقال مع هذي الورقة' : REJECT[ack.code] ?? 'ما تقدر الحين'); return false; }
+  announce(seat, action, before); after(before); return true;
+}
+function system(action) { const before = game.state; game.system(action); after(before); }
+function after(before) {
+  const s = game.state;
+  if (s.record.tricks.length && before.phase === 'play') {
+    const n = before.record.tricks.length - 1, t = s.record.tricks[n];
+    if (t?.plays.length === 4 && before.record.tricks[n].plays.length === 3) showing = { trick: n, until: Date.now() + 1500 };
+  }
+  if (s.phase === 'await_deal' && before.phase !== 'await_deal') { toast('توزيعة جديدة'); showing = null; }
+  if (s.phase === 'last_window' && before.phase === 'play') lastWindow = Date.now() + 8000;
+  if (before.phase === 'compare' && s.phase === 'play' && s.projectTeam !== null) toast(s.projectTeam === 0 ? 'مشروعكم أعلى' : 'مشروعهم أعلى');
+  if (s.phase === 'play' && before.phase !== 'play' && !s.record.tricks[0].plays.length && before.phase !== 'decision') bubbles.clear();
+  save(); render(); schedule();
+}
+function announce(seat, a, before) {
+  const v = game.state;
+  if (a.type === 'bid') say(seat, a.call === 'pass' ? (before.phase === 'bid2' ? 'ولا' : 'بس') : a.call === 'hokm' ? `حكم ${SUIT[a.suit ?? suitOf(before.exposed)]}` : a.call === 'sun' ? 'صن' : 'أشكل');
+  else if (a.type === 'kawesh') say(seat, 'كوّش');
+  else if (a.type === 'confirm') say(seat, a.mode === 'sun' ? 'صن' : `حكم ${SUIT[before.bid.suit]}`);
+  else if (a.type === 'raise') say(seat, RAISE[v.level] + (before.contract.mode === 'hokm' && (v.level === 2 || v.level === 4) ? (a.open ? ' مفتوح' : ' مقفول') : ''));
+  else if (a.type === 'declare') say(seat, KIND[a.kind]);
+  else if (a.type === 'state') say(seat, a.quad ? `أربع ${RANK[a.top]}` : RANK[a.top]);
+  else if (a.type === 'reveal') { showReveal(seat, a); say(seat, `فرش ${KIND[before.record.declarations[a.declaration].kind]}`); }
+  else if (a.type === 'play') { if (a.baloot) say(seat, 'بلوت'); else if (a.akka) say(seat, 'إيكة'); }
+  else if (a.type === 'claim') say(seat, 'قيد');
+}
+function say(seat, text) { bubbles.set(seat, { text, until: Date.now() + 2300 }); setTimeout(() => { const b = bubbles.get(seat); if (b && b.until <= Date.now()) { bubbles.delete(seat); if (game && !$('game').hidden) plates(now()); } }, 2350); }
+
+let bench = null; // مشروع مفروش على الطاولة
+function showReveal(seat, a) { bench = { seat, cards: a.cards, until: Date.now() + 2600 }; setTimeout(() => { if (bench && bench.until <= Date.now()) { bench = null; if (game) render(); } }, 2650); }
+
+function schedule(delay) {
+  clearTimeout(timer);
+  if (!game || $('game').hidden || sheetOpen) return;
+  const wait = showing ? Math.max(0, showing.until - Date.now()) : bench ? Math.max(0, bench.until - Date.now()) : delay ?? 750;
+  timer = setTimeout(step, wait);
+}
+function step() {
+  if (!game || sheetOpen || $('game').hidden) return;
+  if (showing) { showing = null; render(); return schedule(350); }
+  const s = game.state;
+  if (s.phase === 'await_deal') { order = []; return system({ type: 'deal', deck: shuffledDeck() }); }
+  if (s.phase === 'round_end' || s.phase === 'match_end') return resultSheet();
+  if (s.phase === 'decision' && waiting(s)[0] === ME) return decisionSheet();
+  if (s.phase === 'compare' && waiting(s)[0] === ME) return stateSheet();
+  for (const seat of [1, 2, 3]) {
+    const v = view(s, seat); let a = decideBot(v, cfg.level);
+    if (a && cfg.slips) a = withSlip(a, v, SLIP_RATE[cfg.level]);
+    if (a) return void send(seat, a);
+  }
+  const c = s.claims.at(-1);
+  if (c && s.phase === 'decision') return;
+  if (s.phase === 'last_window') { if (Date.now() >= lastWindow) return system({ type: 'close_window' }); render(); schedule(500); }
+}
+
+// ───────── القياسات
+let G = {};
+function measure() {
+  const W = innerWidth, H = innerHeight, p = getComputedStyle($('probe')), t = parseFloat(p.paddingTop), b = parseFloat(p.paddingBottom);
+  const cw = Math.min(W > 700 ? 108 : 92, W * 0.225, H * 0.125), ch = cw * 1.4, handY = H - b - 14 - ch / 2, top = t + 62;
+  const actionsY = handY - ch / 2 - 26, side = Math.min(46, cw * 0.55);
+  G = { W, H, b, cw, ch, handY, top, side, tw: cw * 0.94, cx: W / 2, cy: (top + side * 1.4 + 26 + actionsY - 54) / 2, actionsY };
+  $('actions').style.bottom = `${H - actionsY}px`;
+}
+const fanAt = seat => ({ 1: [G.W - 12, G.cy, -90], 2: [G.cx, G.top + G.side * 0.62, 180], 3: [12, G.cy, 90] })[seat];
+const spot = seat => ({ 0: [G.cx, G.cy + G.ch * 0.5], 1: [G.cx + G.cw * 0.74, G.cy], 2: [G.cx, G.cy - G.ch * 0.5], 3: [G.cx - G.cw * 0.74, G.cy] })[seat];
+const tilt = (card, seat) => [0, -7, 3, 6][seat] + ((card.charCodeAt(0) * 7 + card.charCodeAt(1)) % 9) - 4;
+function handSlot(i, n) {
+  const gap = Math.min(G.cw * 0.64, (Math.min(G.W, 760) - 36 - G.cw) / Math.max(1, n - 1)), m = i - (n - 1) / 2, a = m * Math.min(2.6, 16 / n);
+  return { x: G.cx + m * gap, y: G.handY + Math.abs(m) ** 1.8 * 1.15, r: a };
+}
+
+// ───────── الرسم
+function layout(v) {
+  const L = [], put = (key, card, x, y, w, r, z, extra = {}) => L.push({ key, card, x, y, w, r, z, ...extra });
+  // أوراق الخصوم والخوي من ظهرها
+  for (const seat of [1, 2, 3]) {
+    const [fx, fy, fr] = fanAt(seat), n = v.counts[seat], w = G.side;
+    for (let i = 0; i < n; i++) {
+      const m = i - (n - 1) / 2, a = (fr * Math.PI) / 180, along = m * Math.min(15, 96 / n);
+      put(`b${seat}${i}`, null, fx + Math.cos(a) * along, fy + Math.sin(a) * along, w, fr + m * 4, 5 + i, { from: [G.cx, G.cy, 0] });
+    }
+  }
+  // يدي
+  order = [...order.filter(c => v.hand.includes(c)), ...v.hand.filter(c => !order.includes(c))];
+  order.forEach((c, i) => { const h = handSlot(i, order.length); put(c, c, h.x, h.y - (sel.has(c) ? 24 : 0), G.cw, h.r, 60 + i, { mine: true, from: [G.cx, G.cy, 0] }); });
+  // المكشوفة والرزمة
+  if (['bid1', 'bid2', 'confirm', 'doubling'].includes(v.phase)) {
+    for (let i = 0; i < 4; i++) put(`d${i}`, null, G.cx - G.cw * 0.6 + i * 1.2, G.cy - i * 1.6, G.tw, -12, 10 + i, { from: [G.cx, G.cy, 0] });
+    put('x' + v.exposed, v.exposed, G.cx + G.cw * 0.56, G.cy + 4, G.tw, 8, 20, { from: [G.cx - G.cw * 0.6, G.cy, -12] });
+  }
+  // الأكلة
+  const T = v.record.tricks, n = showing ? showing.trick : T.length - 1;
+  if (['play', 'compare', 'last_window', 'decision'].includes(v.phase) && T[n]) T[n].plays.forEach((p, i) => {
+    const [x, y] = spot(p.seat), f = p.seat === ME ? null : fanAt(p.seat); put(p.card, p.card, x, y, G.tw, tilt(p.card, p.seat), 30 + i, { from: f && [f[0], f[1], f[2]] });
+  });
+  if (bench) bench.cards.forEach((c, i, all) => { const m = i - (all.length - 1) / 2; put(`r${c}`, c, G.cx + m * G.tw * 0.52, G.cy, G.tw, m * 4, 46 + i, { from: bench.seat === ME ? [G.cx, G.handY, 0] : fanAt(bench.seat) }); });
+  return L;
+}
+const move = (e, x, y, r, w) => { e.style.transform = `translate(${x - w / 2}px, ${y - w * 0.7}px) rotate(${r}deg)`; };
+function render() {
+  if (!game || $('game').hidden) return;
+  const v = now(), L = layout(v), keep = new Set(L.map(l => l.key)), T = v.record.tricks;
+  const swept = T.length > 1 && T.at(-1).plays.length === 0 ? T.at(-2) : v.phase === 'last_window' ? T.at(-1) : null;
+  for (const [k, e] of els) if (!keep.has(k)) {
+    els.delete(k);
+    const won = swept?.plays.some(p => p.card === k) ? swept.winner : null;
+    if (won === null) { e.remove(); continue; }
+    const [x, y] = won === ME ? [G.cx, G.H + G.ch] : fanAt(won); move(e, x, y, 40, G.tw); e.style.zIndex = 4; setTimeout(() => e.remove(), 320);
+  }
+  for (const l of L) {
+    let e = els.get(l.key);
+    if (!e) {
+      e = el(l.mine ? 'button' : 'div', { className: 'card' }); e.style.backgroundImage = `url("${img(l.card ?? 'back')}")`;
+      if (l.from) { e.style.width = `${l.w}px`; e.style.height = `${l.w * 1.4}px`; move(e, ...l.from, l.w); }
+      $('cards').append(e); els.set(l.key, e); if (l.mine) grip(e, l.card); if (l.from) e.getBoundingClientRect();
+    }
+    if (e.classList.contains('drag')) continue;
+    e.style.width = `${l.w}px`; e.style.height = `${l.w * 1.4}px`; e.style.zIndex = l.z; move(e, l.x, l.y, l.r, l.w);
+    e.classList.toggle('mine', !!l.mine); e.classList.toggle('pick', !!revealing && sel.has(l.card));
+    if (l.card) { e.setAttribute('aria-label', name(l.card)); if (!l.mine) { e.setAttribute('role', 'img'); e.tabIndex = -1; } }
+  }
+  plates(v); bar(v); actions(v);
+}
+function plates(v) {
+  const box = $('plates'), wait = waiting(game.state); box.replaceChildren();
+  for (const seat of [0, 1, 2, 3]) {
+    const [x, y] = seat === ME ? [G.cx, 0] : seat === 2 ? [G.cx, G.top + G.side * 1.42 + 12] : [seat === 1 ? G.W - 46 : 46, G.cy + 76];
+    if (seat !== ME) {
+      const p = el('div', { className: 'plate' + (!showing && wait.includes(seat) ? ' turn' : '') }, WHO[seat], v.dealer === seat && !v.result ? el('em', { textContent: 'موزع' }) : null, v.contract?.buyer === seat ? el('em', { className: 'b', textContent: 'مشتري' }) : null);
+      p.style.left = `${x}px`; p.style.top = `${y}px`; box.append(p);
+      const half = p.offsetWidth / 2 + 6; p.style.left = `${Math.max(half, Math.min(G.W - half, x))}px`;
+    }
+    const b = bubbles.get(seat);
+    if (b) {
+      const s = el('div', { className: 'say', textContent: b.text }), [bx, by] = seat === ME ? [G.cx, G.actionsY - 114] : seat === 2 ? [G.cx, y + 34] : [x, G.cy - 78];
+      s.style.left = `${bx}px`; s.style.top = `${by}px`; box.append(s);
+      const half = s.offsetWidth / 2 + 6; s.style.left = `${Math.max(half, Math.min(G.W - half, bx))}px`;
+    }
+  }
+}
+function bar(v) {
+  $('us').textContent = v.scores[0]; $('them').textContent = v.scores[1];
+  const d = $('deal'), c = v.contract; d.replaceChildren();
+  if (!c) { if (v.phase !== 'await_deal') d.append(`الموزع ${WHO[v.dealer]}`); return; }
+  if (c.trump) d.append(el('img', { src: suitImg(c.trump), alt: SUIT[c.trump] }), 'حكم'); else d.append(c.ashkal ? 'أشكل' : 'صن');
+  if (v.level > 1) d.append(' ' + RAISE[v.level] + (v.locked ? ' مقفول' : ''));
+  d.append(el('small', { textContent: WHO[c.buyer] }));
+}
+const btn = (text, fn, cls = '', suit) => { const b = el('button', { className: `btn ${cls}`, onclick: fn }, suit ? el('img', { src: suitImg(suit), alt: '' }) : null, text); if (cls.includes('toggle')) b.setAttribute('aria-pressed', cls.includes('on')); return b; };
+function actions(v) {
+  const box = $('actions'), out = [], mine = v.waiting.includes(ME) && !showing, act = a => () => send(ME, a), hint = t => out.push(el('p', {}, el('span', { textContent: t })));
+  if (mine && (v.phase === 'bid1' || v.phase === 'bid2')) {
+    const second = v.phase === 'bid2';
+    hint(v.bid ? `${WHO[v.bid.seat]} قال ${v.bid.call === 'hokm' ? 'حكم' : v.bid.call === 'sun' ? 'صن' : 'أشكل'}. تزيد؟` : second ? 'الشراء الثاني' : 'الشراء الأول');
+    out.push(btn(second ? 'ولا' : 'بس', act({ type: 'bid', call: 'pass' })));
+    if (!v.bid) for (const s of second ? SUITS.filter(x => x !== suitOf(v.exposed)) : [suitOf(v.exposed)]) out.push(btn(second ? SUIT[s] : 'حكم', act({ type: 'bid', call: 'hokm', ...(second ? { suit: s } : {}) }), '', s));
+    out.push(btn('صن', act({ type: 'bid', call: 'sun' }), 'main'));
+    if (ashkalEligible(v, ME)) out.push(btn('أشكل', act({ type: 'bid', call: 'ashkal' })));
+    out.push(btn('كوّش', act({ type: 'kawesh' })));
+  } else if (mine && v.phase === 'confirm') {
+    hint('ما أحد زاد عليك'); out.push(btn(`كمّل حكم`, act({ type: 'confirm', mode: 'hokm' }), 'main', v.bid.suit), btn('حوّلها صن', act({ type: 'confirm', mode: 'sun' })));
+  } else if (mine && v.phase === 'doubling') {
+    const next = RAISE[v.level + 1], lockable = v.contract.mode === 'hokm' && v.level % 2 === 1;
+    hint(v.level === 1 ? `${WHO[v.contract.buyer]} اشترى ${v.contract.trump ? 'حكم' : 'صن'}. تدبل؟` : `قال ${RAISE[v.level]}. ترد؟`);
+    out.push(btn('لا', act({ type: 'pass' })));
+    if (lockable) out.push(btn(`${next} مقفول`, act({ type: 'raise' }), 'main'), btn(`${next} مفتوح`, act({ type: 'raise', open: true }), 'main')); else out.push(btn(next, act({ type: 'raise' }), 'main'));
+  } else if (revealing !== null) {
+    hint(`اختر أوراق ${KIND[v.record.declarations[revealing].kind]}`);
+    const first = v.record.tricks[0].plays.find(p => p.seat === ME).card;
+    out.push(btn('إلغاء', () => { revealing = null; sel.clear(); render(); schedule(); }), btn(`مع ${name(first)}`, () => { sel.has(first) ? sel.delete(first) : sel.add(first); render(); }, sel.has(first) ? 'toggle on' : 'toggle'),
+      btn('افرش', () => { const cards = [...sel], n = revealing; if (cards.length < 3) return toast('المشروع ثلاث أوراق وأكثر'); if (send(ME, { type: 'reveal', declaration: n, cards })) { revealing = null; sel.clear(); render(); } }, 'main'));
+  } else if (v.phase === 'play' || v.phase === 'last_window') {
+    const T = v.record.tricks, t = T.length - 1, cur = T[t].plays, played = cur.some(p => p.seat === ME);
+    if (v.phase === 'last_window' && !showing) hint(`الحساب بعد ${Math.max(0, Math.ceil((lastWindow - Date.now()) / 1000))}`);
+    else if (mine) hint('دورك');
+    if (v.phase === 'play') {
+      if (t === 0 && !played) out.push(btn('مشروع', projectSheet));
+      if (t > 0 && t < 3 && !played && v.projectTeam === 0) v.record.declarations.forEach((d, i) => { if (d.seat === ME && !d.revealed && t <= revealLimit(v, i)) out.push(btn(`افرش ${KIND[d.kind]}`, () => { if (showing) { showing = null; } revealing = i; sel.clear(); clearTimeout(timer); render(); })); });
+      if (v.record.trump) {
+        out.push(btn('بلوت', () => { armed.baloot = !armed.baloot; render(); }, armed.baloot ? 'toggle on' : 'toggle'));
+        if (mine && !cur.length) out.push(btn('إيكة', () => { armed.akka = !armed.akka; render(); }, armed.akka ? 'toggle on' : 'toggle'));
+      }
+    }
+    if (T.some(x => x.plays.length)) out.push(btn('قيد', () => claimSheet(), 'main'));
+    if (v.phase === 'last_window' && !showing) out.push(btn('احسب', () => { lastWindow = 0; step(); }));
+  }
+  if (revealing === null && v.hand.length > 1 && ['bid1', 'bid2', 'doubling', 'play'].includes(v.phase) && !(mine && v.phase.startsWith('bid'))) out.push(btn('رتّب', sortHand));
+  box.replaceChildren(...out);
+}
+function sortHand() {
+  const t = game.state.record.trump, by = Object.fromEntries(SUITS.map(s => [s, order.filter(c => suitOf(c) === s).sort((a, b) => strength(b, t) - strength(a, t))]));
+  order = ['S', 'H', 'C', 'D'].flatMap(s => by[s]); render();
+}
+
+// ───────── اللمس والسحب: لمستان أو سحب لفوق للعب، وسحب جانبي للترتيب
+function grip(e, card) {
+  let d = null;
+  const isMine = () => e.classList.contains('mine');
+  e.addEventListener('pointerdown', ev => { if (!isMine() || d) return; d = { x: ev.clientX, y: ev.clientY, moved: false, at: order.indexOf(card) }; e.setPointerCapture(ev.pointerId); });
+  e.addEventListener('pointermove', ev => {
+    if (!d) return; const dx = ev.clientX - d.x, dy = ev.clientY - d.y;
+    if (!d.moved && Math.hypot(dx, dy) < 9) return;
+    d.moved = true; if (!isMine()) return;
+    e.classList.add('drag'); e.style.zIndex = 79; const h = handSlot(d.at, order.length); move(e, h.x + dx, h.y + dy, 0, G.cw); d.dy = dy; d.x1 = h.x + dx;
+  });
+  const end = ok => () => {
+    if (!d) return; const g = d; d = null; const dragged = e.classList.contains('drag'); e.classList.remove('drag');
+    if (!ok || !isMine()) return render();
+    if (!g.moved) return; // اللمسة يعالجها click
+    if (!dragged) return;
+    if (g.dy < -G.ch * 0.55 && revealing === null) { if (!playCard(card)) render(); return; }
+    const n = order.length, to = [...Array(n).keys()].reduce((a, b) => (Math.abs(handSlot(b, n).x - g.x1) < Math.abs(handSlot(a, n).x - g.x1) ? b : a));
+    order.splice(order.indexOf(card), 1); order.splice(to, 0, card); skip = Date.now(); render();
+  };
+  let skip = 0;
+  e.addEventListener('pointerup', end(true)); e.addEventListener('pointercancel', end(false));
+  let start = null; e.addEventListener('pointerdown', ev => (start = [ev.clientX, ev.clientY]));
+  e.addEventListener('click', ev => {
+    if (!isMine() || Date.now() - skip < 80 || (start && ev.detail && Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) >= 9)) return;
+    if (revealing !== null) { sel.has(card) ? sel.delete(card) : sel.add(card); return render(); }
+    if (sel.has(card)) return void playCard(card);
+    sel.clear(); sel.add(card); render();
+  });
+}
+function playCard(card) {
+  const s = game.state;
+  if (s.phase !== 'play') { toast('مو وقت اللعب'); return false; }
+  if (showing && s.turn === ME) { showing = null; }
+  const T = s.record.tricks.at(-1);
+  const a = { type: 'play', card, ...(armed.baloot && s.record.trump ? { baloot: true } : {}), ...(armed.akka && !T.plays.length ? { akka: true } : {}) };
+  if (!send(ME, a)) return false;
+  sel.clear(); armed = { akka: false, baloot: false }; render(); return true;
+}
+
+// ───────── النوافذ
+let lastFocus = null;
+function sheet(title, build, { closable = true } = {}) {
+  const s = $('sheet'); clearTimeout(timer); if (!sheetOpen) lastFocus = document.activeElement; sheetOpen = true;
+  s.replaceChildren(el('h2', { id: 'sheetTitle', textContent: title })); build(s); s.hidden = $('veil').hidden = false; s.scrollTop = 0; s.focus();
+  $('veil').onclick = closable ? closeSheet : null; s.onkeydown = e => { if (e.key === 'Escape' && closable) closeSheet(); };
+}
+function closeSheet() { sheetOpen = false; $('sheet').hidden = $('veil').hidden = true; $('sheet').replaceChildren(); lastFocus?.focus?.(); if (game && !$('game').hidden) { if (game.state.phase === 'last_window') lastWindow = Math.max(lastWindow, Date.now() + 3000); render(); schedule(); } }
+const para = t => el('p', { textContent: t });
+const row = (...b) => el('div', { className: 'row' }, ...b);
+/** مجموعة اختيار واحد */
+function options(list, value, pick) { return el('div', { className: 'opts' }, ...list.map(([v, t]) => { const b = el('button', { textContent: t, onclick: () => pick(v) }); b.setAttribute('aria-pressed', v === value); return b; })); }
+
+function projectSheet() {
+  sheet('وش مشروعك؟', s => { const sun = game.state.record.mode === 'sun'; s.append(options(Object.entries(KIND).filter(([k]) => sun || k !== 'fourhundred'), null, k => { closeSheet(); send(ME, { type: 'declare', kind: k }); }), row(btn('إلغاء', closeSheet))); });
+}
+function stateSheet() {
+  let quad = null, top = null; const d = game.state.record.declarations[game.state.contested[0]], hundred = d.kind === 'hundred'; if (!hundred) quad = d.kind === 'fourhundred';
+  const draw = () => sheet(`${KIND[d.kind]} عندكم وعندهم. وش أعلى ورقة عندك؟`, s => {
+    if (hundred) s.append(el('h3', { textContent: 'نوع المية' }), options([[false, 'خمس متسلسلة'], [true, 'أربع متشابهة']], quad, x => { quad = x; draw(); }));
+    s.append(el('h3', { textContent: 'أعلى ورقة' }), options(Object.entries(RANK).sort((a, b) => 'AKQJT987'.indexOf(a[0]) - 'AKQJT987'.indexOf(b[0])), top, x => { top = x; draw(); }));
+    const ok = btn('قلها', () => { closeSheet(); send(ME, { type: 'state', quad, top }); }, 'main'); ok.disabled = quad === null || !top; s.append(row(ok));
+  }, { closable: false });
+  draw();
+}
+function claimSheet() {
+  const v = now(), hokm = !!v.record.trump; if (showing) showing = null;
+  let accused = null, category = null, at = null;
+  const draw = () => sheet('قيد على مين؟', s => {
+    s.append(options([[1, WHO[1]], [3, WHO[3]]], accused, x => { accused = x; if (category === 'false_project') at = null; draw(); }));
+    s.append(el('h3', { textContent: 'المخالفة' }), options(Object.entries(CLAIM).filter(([k]) => hokm || ['revoke', 'false_project'].includes(k)), category, x => { category = x; at = null; draw(); }));
+    if (category === 'false_project') {
+      const list = v.record.declarations.flatMap((d, i) => (d.seat === accused ? [[i, KIND[d.kind]]] : []));
+      s.append(el('h3', { textContent: 'أي مشروع؟' }), accused === null ? para('اختر اللاعب أول.') : list.length ? options(list, at, x => { at = x; draw(); }) : para('هذا اللاعب ما أعلن مشروع.'));
+    } else if (category) s.append(el('h3', { textContent: 'في أي أكلة؟' }), options(v.record.tricks.flatMap((t, i) => (t.plays.length ? [[i, String(i + 1)]] : [])), at, x => { at = x; draw(); }));
+    const ok = btn('ثبّت القيد', () => { closeSheet(); send(ME, { type: 'claim', claim: { accused, category, ...(category === 'false_project' ? { declaration: at } : { trick: at }) } }); }, 'main'); ok.disabled = accused === null || !category || at === null;
+    s.append(row(btn('تراجع', closeSheet), ok));
+  });
+  draw();
+}
+const claimText = c => `${c.claim.accused === ME ? 'ك' : WHO[c.claim.accused]}: ${CLAIM[c.claim.category]}${c.claim.trick !== undefined ? `، الأكلة ${c.claim.trick + 1}` : ''}`;
+function decisionSheet() {
+  const c = game.state.claims.at(-1), mine = c.by === ME;
+  sheet(mine ? 'قيدك صحيح' : 'قيدهم غلط', s => {
+    s.append(para(mine ? claimText(c) : `${WHO[c.by]} قيّد عليك (${CLAIM[c.claim.category]}، الأكلة ${(c.claim.trick ?? 0) + 1}) وما ثبتت المخالفة.`));
+    if (c.verdict.evidence[0]) s.append(el('div', { className: 'trick' }, el('figure', {}, el('img', { src: img(c.verdict.evidence[0]), alt: name(c.verdict.evidence[0]) }), 'ورقة الإثبات')));
+    s.append(para('التسجيل ينهي اليد لكم بقيمتها كاملة. إذا كمّلت، يسقط حقك في هذي المخالفة.'), row(btn('كمّل اللعب', () => { closeSheet(); send(ME, { type: 'decide', choice: 'continue' }); }), btn('سجّلها', () => { closeSheet(); send(ME, { type: 'decide', choice: 'record' }); }, 'main')));
+  }, { closable: false });
+}
+function resultSheet() {
+  const s = game.state, r = s.result, end = s.phase === 'match_end', h = s.history.at(-1), buyer = WHO[h.contract.buyer], c = s.claims.at(-1);
+  const us = h.contract.buyer === ME, bought = us ? 'اشتريت أنت' : `${buyer} اشترى`, won = r.points[0] > r.points[1];
+  const why = { made: `${bought} ${us ? 'ونجحت' : 'ونجح'}.`, failed: `${bought} ${us ? 'وخسرت' : 'وخسر'}.`, doubled: r.winner === 0 ? `كسبتوا ${RAISE[h.level]}.` : `كسبوا ${RAISE[h.level]}.`, kaboot: r.winner === 0 ? 'كبوت لكم.' : 'كبوت عليكم.', qaid: c ? `${WHO[c.by]} ${c.by === ME ? 'قيّدت' : 'قيّد'} ${c.claim.accused === ME ? 'علي' : 'على '}${claimText(c)}. ${c.verdict.valid ? 'القيد صحيح.' : 'القيد غلط وانقلب.'}` : '' }[r.reason];
+  sheet(end ? (s.winner === 0 ? 'الصكة لكم' : 'الصكة لهم') : won ? 'اليد لكم' : r.points[0] === r.points[1] ? 'تساويتوا في اليد' : 'اليد لهم', b => {
+    b.append(para(why), el('div', { className: 'big' }, ...['لنا', 'لهم'].map((t, i) => el('div', {}, el('b', { textContent: r.points[i] }), el('span', { textContent: t })))));
+    if (r.reason === 'qaid' && c?.verdict.evidence[0]) b.append(el('div', { className: 'trick' }, el('figure', {}, el('img', { src: img(c.verdict.evidence[0]), alt: name(c.verdict.evidence[0]) }), 'ورقة الإثبات')));
+    const t = el('table'), line = (a, x, tag = 'td') => t.append(el('tr', {}, ...[a, ...x].map(k => el(tag, { textContent: k }))));
+    line('', ['لنا', 'لهم'], 'th'); if (r.reason !== 'qaid') line('الأبناط', r.totals); line('المجموع', s.scores); b.append(t);
+    b.append(row(end ? btn('صكة جديدة', () => { closeQuiet(); start(); }, 'main') : btn('اليد الجاية', () => { closeQuiet(); order = []; sel.clear(); showing = null; system({ type: 'deal', deck: shuffledDeck() }); }, 'main')), end ? row(btn('الرئيسية', () => { closeQuiet(); game = null; save(); home(); })) : '');
+  }, { closable: false });
+}
+function closeQuiet() { sheetOpen = false; $('sheet').hidden = $('veil').hidden = true; }
+function scoreSheet() {
+  sheet('النشرة', s => {
+    const H = game.state.history; if (!H.length) s.append(para('ما انحسبت أي يد للحين.'));
+    else { const t = el('table'); t.append(el('tr', {}, ...['اليد', 'لنا', 'لهم'].map(k => el('th', { textContent: k })))); H.forEach((h, i) => t.append(el('tr', {}, ...[`${i + 1}. ${h.contract.mode === 'sun' ? 'صن' : 'حكم'} ${WHO[h.contract.buyer]}`, ...h.result.points].map(k => el('td', { textContent: k }))))); s.append(t); }
+    s.append(row(btn('رجوع', closeSheet)));
+  });
+}
+function menuSheet() {
+  sheet('القائمة', s => {
+    const T = game.state.record.tricks.filter(t => t.winner !== null).at(-1);
+    if (T && ['play', 'last_window'].includes(game.state.phase)) s.append(el('h3', { textContent: `آخر أكلة، أخذها ${WHO[T.winner]}` }), el('div', { className: 'trick' }, ...T.plays.map(p => el('figure', {}, el('img', { src: img(p.card), alt: name(p.card) }), WHO[p.seat]))));
+    s.append(row(btn('كيف ألعب؟', helpSheet), btn('النشرة', scoreSheet)), row(btn('اطلع للرئيسية', () => { closeQuiet(); home(); }), btn('كمّل', closeSheet, 'main')));
+  });
+}
+function helpSheet() {
+  sheet('كيف ألعب؟', s => s.append(el('ul', {}, ...[
+    'لعب الورقة: المسها مرتين، أو اسحبها لفوق. اسحبها يمين أو يسار ترتّب يدك.',
+    'الطاولة ما تمنعك من الغلط وما تنبهك. إذا قطعت ومعك النوع، يقدر الخصم يقيّد عليك.',
+    'إذا شفت مخالفة اضغط «قيد»، وحدد اللاعب والمخالفة ورقم الأكلة. القيد الغلط ينقلب عليكم.',
+    'المشروع: أعلنه في الأكلة الأولى قبل ورقتك، وافرشه بنفسك في الثانية قبل ورقتك. ما ينحسب إذا نسيته.',
+    'البلوت: اضغط «بلوت» ثم نزّل الورقة الثانية من الشايب والبنت.',
+    'الإيكة: اضغط «إيكة» وأنت تفتح بأكبر ورقة باقية من نوعها، في الحكم فقط.',
+    'أول فريق يوصل 152 ياخذ الصكة.'].map(t => el('li', { textContent: t }))), row(btn('فهمت', closeSheet, 'main'))));
+}
+let toastTimer = 0;
+function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => e.classList.remove('show'), 2000); }
+
+// ───────── التشغيل
+function reset() { for (const e of els.values()) e.remove(); els.clear(); $('cards').replaceChildren(); bubbles.clear(); order = []; sel.clear(); showing = revealing = bench = null; armed = { akka: false, baloot: false }; }
+function home() { clearTimeout(timer); reset(); $('game').hidden = true; $('home').hidden = false; $('resume').hidden = !game; $('start').className = game ? 'btn' : 'btn main'; }
+function table() { reset(); $('home').hidden = true; $('game').hidden = false; measure(); lastWindow = Date.now() + 8000; render(); schedule(400); }
+function start() { game = new Session(randomDealer()); save(); table(); }
+function resize() { measure(); paintCarpet($('carpet'), innerWidth, innerHeight, devicePixelRatio); glasses(); const c = $('cards'); c.style.visibility = 'visible'; render(); }
+function glasses() { $('scene').replaceChildren(...[[G.W - 54, G.cy - 190, 20], [-42, G.cy + 118, 200]].map(([x, y, r]) => { const i = el('img', { src: uri(tea(r)), alt: '' }); i.style.left = `${x}px`; i.style.top = `${y}px`; return i; })); }
+
+load();
+for (const [k, t] of Object.entries(LEVEL)) { const i = el('input', { type: 'radio', name: 'level', value: k, checked: k === cfg.level, onchange: () => { cfg.level = k; save(); } }); $('levels').append(el('label', {}, i, el('span', { textContent: t }))); }
+$('slips').checked = cfg.slips; $('slips').onchange = e => { cfg.slips = e.target.checked; save(); };
+['KS', 'JH', 'AS', 'QD', 'KC'].forEach((c, i) => { const e = el('img', { src: img(c), alt: '' }); e.style.transform = `rotate(${(i - 2) * 13}deg)`; $('homeFan').append(e); });
+$('start').onclick = start; $('resume').onclick = table; $('help').onclick = helpSheet; $('score').onclick = scoreSheet; $('menu').onclick = menuSheet;
+let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(resize, 120); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) schedule(); });
+resize(); home();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
