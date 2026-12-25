@@ -10,3 +10,4 @@ export * from './view.ts';
 export * from './session.ts';
 export * from './bot.ts';
 export * from './signals.ts';
+export * from './rotate.ts';

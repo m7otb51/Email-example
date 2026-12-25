@@ -1,37 +1,46 @@
-import { Session, balootSwallowed, bestProjects, canClaim, categoriesFor, claimKey, judge, SLIP_RATE, SUITS, ashkalEligible, decideBot, randomDealer, revealLimit, shuffledDeck, strength, suitOf, teamOf, view, waiting, withSlip } from './engine/index.js';
+import { Session, balootSwallowed, bestProjects, canClaim, categoriesFor, claimKey, judge, SLIP_RATE, SUITS, ashkalEligible, decideBot, randomDealer, revealLimit, shuffledDeck, strength, suitOf, teamOf, view, withSlip } from './engine/index.js';
 import { back, face, pip, uri } from './faces.js';
 import { paintCarpet } from './carpet.js';
 import { tea } from './scene.js';
+import { connect, createRoom, me, saveMe } from './net.js';
 
 const $ = id => document.getElementById(id), ME = 0, KEY = 'baloot.v1';
-const WHO = ['أنت', 'يمينك', 'خويك', 'يسارك'];
+const PLACE = ['أنت', 'يمينك', 'خويك', 'يسارك']; let WHO = PLACE;
 const LEVEL = { beginner: 'مبتدئ', intermediate: 'متوسط', advanced: 'متقدم', professional: 'محترف' };
 const SUIT = { S: 'سبيت', H: 'هاص', C: 'شريا', D: 'ديمن' }, RANK = { A: 'إكة', K: 'شايب', Q: 'بنت', J: 'ولد', T: 'عشرة', 9: 'تسعة', 8: 'ثمانية', 7: 'سبعة' };
 const KIND = { sira: 'سرا', fifty: 'خمسين', hundred: 'مية', fourhundred: 'أربعمية' }, RAISE = ['', '', 'دبل', 'ثري', 'فور', 'قهوة'];
 const CLAIM = { revoke: 'قاطع', no_ruff: 'ما دق', no_raise: 'ما كبّر', locked_lead: 'فتح الحكم في المقفول', false_akka: 'إيكة غلط', false_project: 'مشروع غلط', false_baloot: 'بلوت غلط' };
-const REJECT = { not_your_turn: 'مو دورك', wrong_phase: 'مو وقتها', not_available: 'ما تقدر الحين', already_claimed: 'هذا القيد انرفع من قبل', malformed: 'هذا اللاعب ما لعب في الأكلة هذي', stale: 'تغيّر الدور' };
+const REJECT = { not_your_turn: 'مو دورك', wrong_phase: 'مو وقتها', not_available: 'ما تقدر الحين', already_claimed: 'هذا القيد انرفع من قبل', taken: 'المقعد انأخذ', locked: 'ما تقدر تبدل مقعدك وسط الصكة', full: 'الجلسة مليانة', not_host: 'هذي لصاحب الجلسة', malformed: 'هذا اللاعب ما لعب في الأكلة هذي', stale: 'تغيّر الدور' };
 const name = c => `${RANK[c[0]]} ${SUIT[c[1]]}`;
 const art = new Map(), img = c => art.get(c) ?? art.set(c, uri(c === 'back' ? back() : face(c))).get(c);
 const suitImg = s => uri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${pip(s, 50, 50, 100)}</svg>`);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k !== null && k !== undefined)); return e; };
 
-let game = null, cfg = { level: 'intermediate', slips: true, cheat: false }, order = [], sel = new Set(), armed = { akka: false, baloot: false };
+/** online: الجلسة مع الأخوياء. game.state فيها هو ما أرسله السيرفر لي فقط، وlocal صكة الجهاز محفوظة على جنب */
+let online = null, local = null;
+let game = null, cfg = { level: 'intermediate', slips: true, cheat: false, room: null }, order = [], sel = new Set(), armed = { akka: false, baloot: false };
 let showing = null, revealing = null, timer = 0, sheetOpen = false, idSeq = 0, lastWindow = 0;
 const bubbles = new Map(), els = new Map();
 
 // ───────── الحفظ
-function save() { try { localStorage.setItem(KEY, JSON.stringify({ cfg, dealer: game?.dealer, log: game?.log ?? null })); } catch { /* الوضع الخاص */ } }
+const cheating = () => cfg.cheat && !online;
+function save() { const g = online ? local : game; try { localStorage.setItem(KEY, JSON.stringify({ cfg, dealer: g?.dealer, log: g?.log ?? null })); } catch { /* الوضع الخاص */ } }
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (!d) return;
-    if (LEVEL[d.cfg?.level]) cfg = { level: d.cfg.level, slips: d.cfg.slips !== false, cheat: d.cfg.cheat === true };
+    if (LEVEL[d.cfg?.level]) cfg = { level: d.cfg.level, slips: d.cfg.slips !== false, cheat: d.cfg.cheat === true, room: typeof d.cfg.room === 'string' ? d.cfg.room : null };
     if (d.log?.length) { const g = Session.replay(d.dealer, {}, d.log); if (g.state.phase !== 'match_end') { game = g; idSeq = d.log.length; } }
   } catch { game = null; }
 }
 
 // ───────── سير اللعب
-const now = () => view(game.state, ME);
+const now = () => (online ? game.state : view(game.state, ME));
 function send(seat, action) {
+  if (online) {
+    if (online.busy) return false;
+    if (!online.net.send({ t: 'act', id: `${Date.now()}-${idSeq++}`, turnId: game.state.turnId, action })) { toast('الاتصال مقطوع، نحاول نرجعك'); return false; }
+    online.busy = true; return true;
+  }
   const before = game.state, ack = game.submit(seat, { id: `${Date.now()}-${idSeq++}`, turnId: before.turnId, action });
   if (!ack.ok) { if (seat === ME) toast(action.type === 'kawesh' ? 'ما يحق لك التكويش' : action.akka ? 'الإيكة ما تنقال مع هذي الورقة' : REJECT[ack.code] ?? 'ما تقدر الحين'); return false; }
   announce(seat, action, before); after(before); return true;
@@ -53,8 +62,8 @@ function after(before) {
     const c = s.contract, mineLost = c.mode === 'sun' && c.buyer !== ME && s.bids.some(b => b.seat === ME && b.call === 'hokm');
     toast(mineLost ? `${WHO[c.buyer]} أخذها صن فوق حكمك. ما فيه حكم` : c.mode === 'sun' ? `اللعب صن، المشتري ${WHO[c.buyer]}` : `اللعب حكم ${SUIT[c.trump]}، المشتري ${WHO[c.buyer]}`, 7000);
   }
-  if (cfg.cheat) { const old = new Set(violations(before).map(claimKey)), fresh = violations(s).filter(c => !old.has(claimKey(c))); if (fresh.length) toast(fresh.map(caught).join('، '), 12000, 'alert'); }
-  save(); render(); schedule();
+  if (cheating()) { const old = new Set(violations(before).map(claimKey)), fresh = violations(s).filter(c => !old.has(claimKey(c))); if (fresh.length) toast(fresh.map(caught).join('، '), 12000, 'alert'); }
+  if (!online) save(); render(); schedule();
 }
 function announce(seat, a, before) {
   const v = game.state;
@@ -83,11 +92,12 @@ function step() {
   if (!game || sheetOpen || $('game').hidden) return;
   if (showing) { showing = null; render(); return schedule(350); }
   const s = game.state;
-  if (s.phase === 'await_deal') { order = []; return system({ type: 'deal', deck: shuffledDeck() }); }
-  if (s.phase === 'round_end' || s.phase === 'match_end') return resultSheet();
-  if (s.phase === 'decision' && waiting(s)[0] === ME) return decisionSheet();
+  if (s.phase === 'await_deal') { order = []; if (online) return; return system({ type: 'deal', deck: shuffledDeck() }); }
+  if (s.phase === 'round_end' || s.phase === 'match_end') { if (!online?.data.you.ready) resultSheet(); return; }
+  if (s.phase === 'decision' && now().waiting[0] === ME) return decisionSheet();
   if (s.phase === 'claiming' && s.claimant === ME) return claimSheet();
-  if (s.phase === 'compare' && waiting(s)[0] === ME) return stateSheet();
+  if (s.phase === 'compare' && now().waiting[0] === ME) return stateSheet();
+  if (online) return;
   for (const seat of [1, 2, 3]) {
     const v = view(s, seat); let a = decideBot(v, cfg.level);
     if (a && cfg.slips) a = withSlip(a, v, SLIP_RATE[cfg.level]);
@@ -121,7 +131,7 @@ function layout(v) {
   // أوراق الخصوم والخوي من ظهرها
   for (const seat of [1, 2, 3]) {
     const [fx, fy, fr] = fanAt(seat), n = v.counts[seat], w = G.side;
-    if (cfg.cheat) {
+    if (cheating()) {
       const r = seat === 2 ? 0 : fr, a = (r * Math.PI) / 180, W = w * 1.2, inset = seat === 1 ? -14 : seat === 3 ? 14 : 0;
       sorted(game.state.hands[seat]).forEach((c, i) => { const along = (i - (n - 1) / 2) * Math.min(20, 136 / n); put('o' + c, c, fx + inset + Math.cos(a) * along, fy + (seat === 2 ? 14 : 0) + Math.sin(a) * along, W, r, 5 + i, { from: [G.cx, G.cy, 0] }); });
       continue;
@@ -173,11 +183,11 @@ function render() {
   plates(v); bar(v); actions(v);
 }
 function plates(v) {
-  const box = $('plates'), wait = waiting(game.state); box.replaceChildren();
+  const box = $('plates'), wait = v.waiting; box.replaceChildren();
   for (const seat of [0, 1, 2, 3]) {
-    const [x, y] = seat === ME ? [G.cx, 0] : seat === 2 ? [G.cx, G.top + G.side * 1.42 + (cfg.cheat ? 32 : 12)] : [seat === 1 ? G.W - 46 : 46, G.cy + (cfg.cheat ? 104 : 76)];
+    const [x, y] = seat === ME ? [G.cx, 0] : seat === 2 ? [G.cx, G.top + G.side * 1.42 + (cheating() ? 32 : 12)] : [seat === 1 ? G.W - 46 : 46, G.cy + (cheating() ? 104 : 76)];
     if (seat !== ME) {
-      const p = el('div', { className: 'plate' + (!showing && wait.includes(seat) ? ' turn' : '') }, WHO[seat], v.dealer === seat && !v.result ? el('em', { textContent: 'موزع' }) : null, v.contract?.buyer === seat ? el('em', { className: 'b', textContent: 'مشتري' }) : null);
+      const p = el('div', { className: 'plate' + (!showing && wait.includes(seat) ? ' turn' : '') + (online && person(seat) && !person(seat).online ? ' off' : '') }, WHO[seat], v.dealer === seat && !v.result ? el('em', { textContent: 'موزع' }) : null, v.contract?.buyer === seat ? el('em', { className: 'b', textContent: 'مشتري' }) : null);
       p.style.left = `${x}px`; p.style.top = `${y}px`; box.append(p);
       const half = p.offsetWidth / 2 + 6; p.style.left = `${Math.max(half, Math.min(G.W - half, x))}px`;
     }
@@ -225,7 +235,7 @@ function actions(v) {
     if (showing) { const w = T[showing.trick].winner; hint(w === ME ? 'أخذتها أنت' : `أخذها ${WHO[w]}`); }
     else if (v.phase === 'last_window') hint(`الحساب بعد ${Math.max(0, Math.ceil((lastWindow - Date.now()) / 1000))}`);
     else if (mine) hint('دورك');
-    if (cfg.cheat && !showing) myHints(v).forEach(hint);
+    if (cheating() && !showing) myHints(v).forEach(hint);
     if (v.phase === 'play') {
       if (t === 0 && !played) out.push(btn('مشروع', projectSheet));
       if (t > 0 && t < 3 && !played && v.projectTeam === 0) v.record.declarations.forEach((d, i) => { if (d.seat === ME && !d.revealed && t <= revealLimit(v, i)) out.push(btn(`افرش ${KIND[d.kind]}`, () => { if (showing) { showing = null; } revealing = i; sel.clear(); clearTimeout(timer); render(); })); });
@@ -235,8 +245,8 @@ function actions(v) {
       }
     }
     if (canClaim(v, ME)) out.push(btn('قيد', askClaim, 'main'));
-    if (cfg.cheat) out.push(btn('غش', cheatSheet));
-    if (v.phase === 'last_window' && !showing) out.push(btn('احسب', () => { lastWindow = 0; step(); }));
+    if (cheating()) out.push(btn('غش', cheatSheet));
+    if (v.phase === 'last_window' && !showing) out.push(btn('احسب', () => { if (online) return online.data.you.ready ? toast('ننتظر الباقين') : online.net.send({ t: 'ready' }); lastWindow = 0; step(); }));
   }
   if (revealing === null && v.hand.length > 1 && ['bid1', 'bid2', 'doubling', 'play'].includes(v.phase) && !(mine && v.phase.startsWith('bid'))) out.push(btn('رتّب', sortHand));
   box.replaceChildren(...out);
@@ -289,9 +299,12 @@ let lastFocus = null;
 function sheet(title, build, { closable = true } = {}) {
   const s = $('sheet'); clearTimeout(timer); $('toast').replaceChildren(); if (!sheetOpen) lastFocus = document.activeElement; sheetOpen = true;
   s.className = ''; s.replaceChildren(el('h2', { id: 'sheetTitle', textContent: title })); build(s); s.hidden = $('veil').hidden = false; s.scrollTop = 0; s.focus();
+  forced = closable ? null : game?.state.phase ?? null;
   $('veil').onclick = closable ? closeSheet : null; s.onkeydown = e => { if (e.key === 'Escape' && closable) closeSheet(); };
 }
-function closeSheet() { sheetOpen = false; $('sheet').hidden = $('veil').hidden = true; $('sheet').replaceChildren(); lastFocus?.focus?.(); if (game && !$('game').hidden) { if (game.state.phase === 'last_window') lastWindow = Math.max(lastWindow, Date.now() + 3000); render(); schedule(); } }
+/** مرحلة النافذة الإلزامية المفتوحة: تُقفل وحدها إذا انتقلت الطاولة عنها */
+let forced = null;
+function closeSheet() { sheetOpen = false; forced = null; $('sheet').hidden = $('veil').hidden = true; $('sheet').replaceChildren(); lastFocus?.focus?.(); if (game && !$('game').hidden) { if (game.state.phase === 'last_window' && !online) lastWindow = Math.max(lastWindow, Date.now() + 3000); render(); schedule(); } }
 const para = t => el('p', { textContent: t });
 const row = (...b) => el('div', { className: 'row' }, ...b);
 /** مجموعة اختيار واحد */
@@ -311,7 +324,7 @@ function stateSheet() {
 }
 function askClaim() {
   sheet('تبي تقيّد؟', s => s.append(para('بينكشف لك كل الورق اللي انلعب. بعدها ما تقدر تتراجع، ولازم تثبّت القيد. وإذا طلع غلط ينقلب عليكم.'),
-    row(btn('لا، كمّل', closeSheet), btn('اكشف الورق', () => { closeQuiet(); showing = null; revealing = null; sel.clear(); if (send(ME, { type: 'open_claim' })) claimSheet(); }, 'main'))));
+    row(btn('لا، كمّل', closeSheet), btn('اكشف الورق', () => { closeQuiet(); showing = null; revealing = null; sel.clear(); if (send(ME, { type: 'open_claim' }) && !online) claimSheet(); }, 'main'))));
 }
 const BAD = { revoke: 'الورقة اللي قطع فيها', no_ruff: 'الورقة اللي نزلها بدل الدق', no_raise: 'الورقة اللي ما كبّر فيها', locked_lead: 'ورقة الحكم اللي فتح فيها', false_akka: 'الورقة اللي قال معها إيكة', false_baloot: 'الورقة اللي قال معها بلوت' };
 /** بعد الكشف لا يوجد إغلاق. اللاعب والأكلة يُعرفان من الورقة المختارة */
@@ -382,10 +395,11 @@ function resultSheet() {
     if (r.reason === 'qaid' && c) b.append(proofCards(c));
     const t = el('table'), line = (a, x, tag = 'td') => t.append(el('tr', {}, ...[a, ...x].map(k => el(tag, { textContent: k }))));
     line('', ['لنا', 'لهم'], 'th'); if (r.reason !== 'qaid') line('الأبناط', r.totals); line('المجموع', s.scores); b.append(t);
+    if (online) return void b.append(row(...(end ? [btn('تغيير المقاعد', () => online.net.send({ t: 'lobby' })), btn('صكة جديدة', () => online.net.send({ t: 'start' }), 'main')] : [btn('اليد الجاية', () => { closeQuiet(); online.data.you.ready = true; online.net.send({ t: 'ready' }); render(); }, 'main')])), end ? row(btn('اطلع من الجلسة', leaveRoom)) : '');
     b.append(row(end ? btn('صكة جديدة', () => { closeQuiet(); start(); }, 'main') : btn('اليد الجاية', () => { closeQuiet(); order = []; sel.clear(); showing = null; system({ type: 'deal', deck: shuffledDeck() }); }, 'main')), end ? row(btn('الرئيسية', () => { closeQuiet(); game = null; save(); home(); })) : '');
   }, { closable: false });
 }
-function closeQuiet() { sheetOpen = false; $('sheet').hidden = $('veil').hidden = true; }
+function closeQuiet() { sheetOpen = false; forced = null; $('sheet').hidden = $('veil').hidden = true; }
 function scoreSheet() {
   sheet('النشرة', s => {
     const H = game.state.history; if (!H.length) s.append(para('ما انحسبت أي يد للحين.'));
@@ -397,7 +411,9 @@ function menuSheet() {
   sheet('القائمة', s => {
     const T = game.state.record.tricks.filter(t => t.winner !== null).at(-1);
     if (T && ['play', 'last_window'].includes(game.state.phase)) s.append(el('h3', { textContent: `آخر أكلة، أخذها ${WHO[T.winner]}` }), el('div', { className: 'trick' }, ...T.plays.map(p => el('figure', {}, el('img', { src: img(p.card), alt: name(p.card) }), WHO[p.seat]))));
-    s.append(row(btn('كيف ألعب؟', helpSheet), btn('النشرة', scoreSheet)), row(btn('اطلع للرئيسية', () => { closeQuiet(); home(); }), btn('كمّل', closeSheet, 'main')));
+    s.append(row(btn('كيف ألعب؟', helpSheet), btn('النشرة', scoreSheet)));
+    if (online) return void s.append(row(btn('أرسل الرابط', share), btn('اطلع من الجلسة', leaveRoom)), row(btn('كمّل', closeSheet, 'main')));
+    s.append(row(btn('اطلع للرئيسية', () => { closeQuiet(); home(); }), btn('كمّل', closeSheet, 'main')));
     s.append(el('button', { className: 'faint', textContent: 'غش', onclick: cheatSheet }));
   });
 }
@@ -483,20 +499,107 @@ function toast(t, ms = 3500, cls = '') {
 
 // ───────── التشغيل
 function reset() { for (const e of els.values()) e.remove(); els.clear(); $('cards').replaceChildren(); bubbles.clear(); order = []; sel.clear(); showing = revealing = bench = null; armed = { akka: false, baloot: false }; }
-function home() { clearTimeout(timer); reset(); $('toast').replaceChildren(); $('game').hidden = true; $('home').hidden = false; $('resume').hidden = !game; $('start').className = game ? 'btn' : 'btn main'; }
-function table() { reset(); $('home').hidden = true; $('game').hidden = false; measure(); lastWindow = Date.now() + 8000; render(); schedule(400); }
+function home() { clearTimeout(timer); reset(); $('toast').replaceChildren(); $('game').hidden = $('lobby').hidden = true; $('friends').textContent = cfg.room ? 'ارجع لجلسة أخوياك' : 'العب مع أخوياك'; $('home').hidden = false; $('resume').hidden = !game; $('start').className = game ? 'btn' : 'btn main'; }
+function table() { reset(); $('home').hidden = $('lobby').hidden = true; $('game').hidden = false; measure(); lastWindow = Date.now() + 8000; render(); schedule(400); }
 function start() { game = new Session(randomDealer()); save(); table(); }
 function resize() { measure(); paintCarpet($('carpet'), innerWidth, innerHeight, devicePixelRatio); glasses(); const c = $('cards'); c.style.visibility = 'visible'; render(); }
 function glasses() { $('scene').replaceChildren(...[[G.W - 54, G.cy - 190, 20], [-42, G.cy + 118, 200]].map(([x, y, r]) => { const i = el('img', { src: uri(tea(r)), alt: '' }); i.style.left = `${x}px`; i.style.top = `${y}px`; return i; })); }
+
+// ───────── الجلسة مع الأخوياء
+const person = seat => online.data.seats[(online.data.you.seat + seat) % 4];
+const link = () => `${location.origin}/?r=${online.code}`;
+async function share() {
+  const d = { title: 'بلوت', text: 'تعال نلعب بلوت', url: link() };
+  if (navigator.share) { try { await navigator.share(d); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(d.url); toast('انتسخ الرابط، أرسله لأخوياك'); } catch { sheet('رابط الجلسة', s => { const i = el('input', { className: 'secret', value: d.url, readOnly: true, dir: 'ltr' }); s.append(i, row(btn('رجوع', closeSheet, 'main'))); i.select(); }); }
+}
+function nameSheet(next, cancel) {
+  const who = me();
+  sheet('وش اسمك؟', s => {
+    const i = el('input', { className: 'secret name', type: 'text', value: who.name, maxLength: 12, autocomplete: 'nickname' }), msg = el('p', { className: 'wrong' }); i.setAttribute('aria-label', 'اسمك'); i.enterKeyHint = 'go'; msg.setAttribute('role', 'alert');
+    const go = () => { who.name = i.value.trim(); if (!who.name) { msg.textContent = 'اكتب اسمك عشان يعرفونك'; return i.focus(); } saveMe(who); closeQuiet(); next(who); };
+    i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+    s.append(para('يطلع لأخوياك على الطاولة.'), i, msg, row(btn('رجوع', () => { closeQuiet(); cancel(); }), btn('كمّل', go, 'main'))); setTimeout(() => i.focus());
+  }, { closable: false });
+}
+function newRoom() {
+  if (cfg.room) return enter(cfg.room);
+  nameSheet(async who => { try { join(await createRoom(), who); } catch { toast('ما قدرنا نفتح جلسة. تأكد من الإنترنت وجرب بعد شوي'); } }, home);
+}
+function enter(code) { const who = me(); if (who.name) join(code, who); else nameSheet(w => join(code, w), () => { history.replaceState(null, '', '/'); home(); }); }
+function join(code, who) {
+  if (!online) local = game;
+  clearTimeout(timer); reset(); game = null; WHO = PLACE; $('home').hidden = $('game').hidden = true; $('lobby').hidden = false; $('lobby').replaceChildren(el('h1', { textContent: 'ندخلك الجلسة…' }), btn('رجوع', () => quitRoom(false)));
+  history.replaceState(null, '', `/?r=${code}`);
+  online = { code, data: null, busy: false, at: 0, clock: setInterval(countdown, 1000), net: connect(code, who, {
+    onSync, onGone: () => { cfg.room = null; quitRoom(false); toast('هذي الجلسة انتهت. افتح جلسة جديدة', 7000); },
+    onNo: c => { online.busy = false; if (c === 'full' && !online.data) { quitRoom(false); } toast(REJECT[c] ?? 'ما تقدر الحين'); if (game) render(); },
+    onLink: ok => { if (!online) return; online.busy = false; if (!ok && !online.down) { online.down = true; if (online.data) toast('انقطع الاتصال، نحاول نرجعك', 15000, 'alert link'); } else if (ok && online.down) { online.down = false; document.querySelector('.note.link')?.remove(); } }
+  }) };
+  cfg.room = code; save();
+}
+/** forget: طلع برغبته فيستلم الكمبيوتر مقعده */
+function quitRoom(forget) {
+  if (!online) return; const o = online; if (forget) { o.net.send({ t: 'leave' }); cfg.room = null; setTimeout(o.net.stop, 300); } else o.net.stop();
+  clearInterval(o.clock); closeQuiet(); online = null; game = local; local = null; WHO = PLACE; history.replaceState(null, '', '/'); save(); home();
+}
+function leaveRoom() { sheet('تطلع من الجلسة؟', s => s.append(para(game ? 'الكمبيوتر يكمل مكانك. وإذا بغيت ترجع افتح نفس الرابط.' : 'تقدر ترجع بنفس الرابط.'), row(btn('لا، كمّل', closeSheet), btn('اطلع', () => quitRoom(true), 'main')))); }
+function onSync(m) {
+  const old = online.data; online.data = m; online.busy = false; online.at = Date.now();
+  WHO = PLACE.map((p, i) => (i && m.you.seat !== null && person(i)?.name) || p);
+  if (!m.view) { if (game) { closeQuiet(); reset(); game = null; } if (forced) closeQuiet(); $('game').hidden = true; $('lobby').hidden = false; return lobby(); }
+  if (old?.view) for (const i of [1, 2, 3]) { const a = old.seats[(m.you.seat + i) % 4], b = person(i); if (a && b && a.name === b.name && a.online !== b.online) toast(b.online ? `${b.name} رجع` : `${b.name} انقطع`); else if (b && !a) toast(`${b.name} دخل`); else if (a && !b) toast(`${a.name} طلع، والكمبيوتر مكانه`); }
+  if (m.you.away && !old?.you.away) toast('طولت، والكمبيوتر يلعب عنك. المس الشاشة ترجع', 15000, 'alert');
+  const prev = game?.state, live = !!prev && !$('game').hidden; game = { state: m.view };
+  if (m.view.phase === 'last_window' || prev?.phase === 'last_window') lastWindow = Date.now() + (m.left ?? 0);
+  // نافذة إلزامية فات وقتها
+  if (sheetOpen && forced && (forced !== m.view.phase || (forced !== 'match_end' && forced !== 'round_end' && !m.view.waiting.includes(ME)))) closeQuiet();
+  if (!live) { if (sheetOpen) closeQuiet(); return table(); }
+  if (m.event && m.n === old.n + 1) {
+    if (m.event.action.type === 'deal') { order = []; sel.clear(); showing = revealing = null; armed = { akka: false, baloot: false }; }
+    if (m.event.seat !== 'system') announce(m.event.seat, m.event.action, prev);
+    const keep = lastWindow; after(prev); if (m.view.phase === 'last_window') { lastWindow = keep; render(); }
+  } else { if (m.n !== old.n) showing = null; render(); schedule(); }
+}
+/** العد يظهر آخر 15 ثانية فقط. يغيّر النص وحده حتى لا تضيع لمسة على زر */
+function countdown() {
+  if (!online?.data || !game || $('game').hidden || showing) return;
+  const { left } = online.data, h = document.querySelector('#actions p span'); if (left === null || !h) return;
+  const s = Math.max(0, Math.ceil((left - (Date.now() - online.at)) / 1000));
+  if (game.state.phase === 'last_window') h.textContent = `الحساب بعد ${s}`; else if (s <= 15) h.textContent = `${h.textContent.split('، باقي')[0]}، باقي ${s}`;
+}
+function lobby() {
+  const m = online.data, box = $('lobby'), y = m.you.seat, first = m.seats.findIndex(Boolean), base = y ?? (first < 0 ? 0 : first), net = online.net;
+  const seat = i => {
+    const p = m.seats[i];
+    if (p && !(p.free && !p.you)) return el('div', { className: 'seat' + (p.you ? ' you' : '') }, el('span', {}, p.name, el('small', { textContent: p.you ? 'أنت' : p.online ? 'جاهز' : 'منقطع' })));
+    const b = el('button', { className: 'seat open', onclick: () => net.send({ t: 'sit', seat: i }) }, el('span', {}, 'اجلس هنا', el('small', { textContent: 'أو يلعب الكمبيوتر' }))); return b;
+  };
+  const lead = m.seats[base]?.name, team = (a, b, title) => el('section', {}, el('h2', { textContent: title }), seat(a), seat(b));
+  const titles = y !== null ? ['فريقك', 'الخصم'] : lead ? [`مع ${lead}`, `ضد ${lead}`] : ['فريق', 'فريق'];
+  box.replaceChildren(el('h1', { textContent: 'الجلسة' }),
+    el('p', { textContent: m.playing ? 'الصكة شغالة. اختر مقعد فاضي وادخل معهم.' : y === null ? 'اختر مكانك: معه أو ضده.' : 'أرسل الرابط لأخوياك. المقعد الفاضي يلعبه الكمبيوتر.' }),
+    el('div', { className: 'teams' }, team(base, (base + 2) % 4, titles[0]), team((base + 1) % 4, (base + 3) % 4, titles[1])));
+  if (m.waitingRoom.length && y !== null) box.append(el('p', { textContent: `يختارون مكانهم: ${m.waitingRoom.join('، ')}` }));
+  if (y !== null) box.append(btn('أرسل الرابط', share, m.you.host ? '' : 'main'));
+  if (m.you.host && !m.playing) {
+    const f = el('fieldset', {}, el('legend', { textContent: 'مستوى الكمبيوتر' }));
+    for (const [k, t] of Object.entries(LEVEL)) f.append(el('label', {}, el('input', { type: 'radio', name: 'roomLevel', value: k, checked: k === m.level, onchange: () => net.send({ t: 'cfg', level: k }) }), el('span', { textContent: t })));
+    box.append(f, btn('ابدأ الصكة', () => net.send({ t: 'start' }), 'main'));
+  } else if (y !== null && !m.playing) box.append(el('p', { textContent: `ننتظر ${m.host ?? 'صاحب الجلسة'} يبدأ` }));
+  box.append(el('button', { className: 'link', textContent: 'اطلع من الجلسة', onclick: leaveRoom }));
+}
+addEventListener('pointerdown', () => { if (online?.data?.you.away) { online.data.you.away = false; online.net.send({ t: 'here' }); document.querySelectorAll('.note.alert').forEach(e => e.remove()); } });
 
 load();
 for (const [k, t] of Object.entries(LEVEL)) { const i = el('input', { type: 'radio', name: 'level', value: k, checked: k === cfg.level, onchange: () => { cfg.level = k; save(); } }); $('levels').append(el('label', {}, i, el('span', { textContent: t }))); }
 $('slips').checked = cfg.slips; $('slips').onchange = e => { cfg.slips = e.target.checked; save(); };
 ['KS', 'JH', 'AS', 'QD', 'KC'].forEach((c, i) => { const e = el('img', { src: img(c), alt: '' }); e.style.transform = `rotate(${(i - 2) * 13}deg)`; $('homeFan').append(e); });
-$('start').onclick = start; $('resume').onclick = table; $('help').onclick = helpSheet; $('score').onclick = scoreSheet; $('menu').onclick = menuSheet; $('extra').onclick = cheatSheet;
+$('start').onclick = start; $('friends').onclick = newRoom; $('resume').onclick = table; $('help').onclick = helpSheet; $('score').onclick = scoreSheet; $('menu').onclick = menuSheet; $('extra').onclick = cheatSheet;
 let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(resize, 120); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) schedule(); });
 resize(); home();
+const invite = new URLSearchParams(location.search).get('r')?.toUpperCase(); if (/^[2-9A-HJKMNP-Z]{8}$/.test(invite ?? '')) enter(invite);
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   // نسخة جديدة وصلت: تُفتح فورًا إذا كان اللاعب في الرئيسية، وإلا في المرة التالية
   if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!$('home').hidden && !sheetOpen) location.reload(); }, { once: true });

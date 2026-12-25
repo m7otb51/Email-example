@@ -8,7 +8,7 @@ export interface View {
   /** من يُنتظر رده، وهو معلوم للجميع على الطاولة */ waiting: Seat[];
   bids: GameState['bids']; bid: GameState['bid']; contract: GameState['contract']; level: GameState['level']; doubler: Seat | null; locked: boolean;
   record: GameState['record']; contested: number[]; projectTeam: Team | null; strongest: number | null;
-  claims: ClaimRecord[]; claimant: Seat | null; result: GameState['result'];
+  claims: ClaimRecord[]; claimant: Seat | null; result: GameState['result']; turn: Seat | null; /** الأيدي المنتهية */ history: GameState['history'];
 }
 export function waiting(s: GameState): Seat[] {
   switch (s.phase) {
@@ -28,6 +28,6 @@ export function view(s: GameState, me: Seat): View {
     hand: s.hands[me], counts: s.hands.map(h => h.length), exposed: s.exposed, rules: s.rules, waiting: waiting(s),
     bids: s.bids, bid: s.bid, contract: s.contract, level: s.level, doubler: s.doubler, locked: s.locked,
     record: s.record, contested: s.contested, projectTeam: s.projectTeam, strongest: s.strongest,
-    claims: s.claims, claimant: s.claimant, result: s.result
+    claims: s.claims, claimant: s.claimant, result: s.result, turn: s.turn, history: s.history
   });
 }

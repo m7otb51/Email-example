@@ -37,6 +37,13 @@ fieldset input:focus-visible + span { outline: 3px solid var(--gold); outline-of
 .switch input::after { content: ""; position: absolute; top: 3px; inset-inline-start: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: inset-inline-start .2s; }
 .switch input:checked { background: #2a7a56; } .switch input:checked::after { inset-inline-start: 23px; }
 
+/* الجلسة */
+#lobby { position: absolute; inset: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 14px; padding: calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 20px); background: rgb(27 23 43 / .86); color: #f8f1e6; text-align: center; }
+#lobby > * { width: 100%; max-width: 380px; flex: none; } #lobby h1 { font-size: 34px; } #lobby p { font-size: 16px; line-height: 1.7; color: #e3d8ca; } #lobby .btn { min-height: 54px; font-size: 18px; } #lobby .pair { display: flex; gap: 10px; } #lobby .pair .btn { flex: 1; }
+.teams { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .teams section { background: rgb(255 255 255 / .08); border-radius: 16px; padding: 14px 10px 10px; display: grid; gap: 8px; align-content: start; } .teams h2 { font-size: 17px; line-height: 1.5; overflow-wrap: anywhere; }
+.seat { display: grid; place-items: center; min-height: 58px; width: 100%; border-radius: 12px; padding: 6px 8px; font-size: 17px; font-weight: 700; background: var(--paper); color: var(--ink); } .seat small { display: block; font-size: 13px; font-weight: 600; color: var(--soft); } .seat.you { background: var(--gold); } .seat.you small { color: #4b3a05; } .seat.open { background: none; color: #f8f1e6; border: 2px dashed rgb(255 255 255 / .55); } .seat.open small { color: #d9cdbf; }
+#lobby fieldset { margin-top: 0; }
+
 /* الطاولة */
 #game { position: absolute; inset: 0; }
 #bar { position: absolute; inset: 0 0 auto; z-index: 60; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: calc(env(safe-area-inset-top) + 8px) 10px 0; }
@@ -54,6 +61,7 @@ fieldset input:focus-visible + span { outline: 3px solid var(--gold); outline-of
 .card:focus-visible { outline-offset: -3px; }
 .plate { position: absolute; z-index: 40; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 9px; background: rgb(27 23 43 / .93); color: #f8f1e6; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .plate.turn { box-shadow: 0 0 0 2.5px var(--gold); }
+.plate.off { opacity: .6; }
 .plate em { font-style: normal; font-size: 12px; font-weight: 700; background: var(--gold); color: var(--ink); border-radius: 5px; padding: 1px 6px; } .plate em.b { background: var(--red); color: #fff; }
 .say { position: absolute; z-index: 45; transform: translate(-50%, -50%); background: var(--paper); border-radius: 14px; padding: 8px 15px; font-size: 18px; font-weight: 800; box-shadow: 0 5px 14px rgb(0 0 0 / .4); animation: say .2s ease-out; white-space: nowrap; }
 @keyframes say { from { transform: translate(-50%, -50%) scale(.7); opacity: 0; } }

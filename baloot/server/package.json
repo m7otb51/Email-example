@@ -1,0 +1,11 @@
+{
+  "name": "@baloot/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "typecheck": "../engine/node_modules/.bin/tsc -p .",
+    "dev": "npx wrangler dev"
+  }
+}
