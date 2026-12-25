@@ -427,12 +427,14 @@ function scoreSheet() {
     s.append(row(btn('رجوع', closeSheet)));
   });
 }
+/** لا يظهر إلا لمن فتح الغش من الرئيسية. غيره لا يرى له أثرًا */
+const secretLink = () => (cfg.cheat ? el('button', { className: 'faint', textContent: 'غش', onclick: cheatSheet }) : '');
 function menuSheet() {
   sheet('القائمة', s => {
     const T = game.state.record.tricks.filter(t => t.winner !== null).at(-1);
     if (T && ['play', 'last_window'].includes(game.state.phase)) s.append(el('h3', { textContent: `آخر أكلة، أخذها ${WHO[T.winner]}` }), el('div', { className: 'trick' }, ...T.plays.map(p => el('figure', {}, el('img', { src: img(p.card), alt: name(p.card) }), WHO[p.seat]))));
     s.append(row(btn('كيف ألعب؟', helpSheet), btn('النشرة', scoreSheet)));
-    const cheat = el('button', { className: 'faint', textContent: 'غش', onclick: cheatSheet });
+    const cheat = secretLink();
     if (online) return void s.append(row(btn('أرسل الرابط', share), btn('اطلع من الجلسة', leaveRoom)), row(btn('كمّل', closeSheet, 'main')), cheat);
     s.append(row(btn('اطلع للرئيسية', () => { closeQuiet(); home(); }), btn('كمّل', closeSheet, 'main')), cheat);
   });
@@ -652,7 +654,7 @@ function lobby() {
     for (const [k, t] of Object.entries(LEVEL)) f.append(el('label', {}, el('input', { type: 'radio', name: 'roomLevel', value: k, checked: k === m.level, onchange: () => net.send({ t: 'cfg', level: k }) }), el('span', { textContent: t })));
     box.append(f, btn('ابدأ الصكة', () => net.send({ t: 'start' }), 'main'));
   } else if (y !== null && !m.playing) box.append(el('p', { textContent: `ننتظر ${m.host ?? 'صاحب الجلسة'} يبدأ` }));
-  box.append(el('button', { className: 'link', textContent: 'اطلع من الجلسة', onclick: leaveRoom }), el('button', { className: 'faint', textContent: 'غش', onclick: cheatSheet }));
+  box.append(el('button', { className: 'link', textContent: 'اطلع من الجلسة', onclick: leaveRoom }), secretLink());
 }
 addEventListener('pointerdown', () => { if (online?.data?.you.away) { online.data.you.away = false; online.net.send({ t: 'here' }); document.querySelectorAll('.note.alert').forEach(e => e.remove()); } });
 
