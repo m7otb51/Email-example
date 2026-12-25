@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-V2gErNkzpPKPFzte0twF8F8JItsRziWR+Wx5DVCk3kM='; style-src 'sha256-AGY7kd/eVg96Ap6pS1bkZ9EC4wOBRhMC5r498zr4Nq4='; img-src 'self'; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; require-trusted-types-for 'script'; trusted-types raseedi">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-99+XvZz8Gijj8ItU5Srlu1MUXDYy6HM2rKLYodfwXKI='; style-src 'sha256-AGY7kd/eVg96Ap6pS1bkZ9EC4wOBRhMC5r498zr4Nq4='; img-src 'self'; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; require-trusted-types-for 'script'; trusted-types raseedi">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
@@ -331,9 +331,11 @@ async function makeVault(pass) {
 }
 const sealRecord = async (key, r) => ({ id: r.id, v: V, ...await encrypt(key, r, recAad(r.id)) });
 
-function passProblem(p) {
+// تنبيه فقط ولا يمنع: قرار قوة العبارة لصاحب التطبيق
+function passWeakness(p) {
+  if (!p) return '';
   const chars = [...p.normalize('NFC')], low = p.toLowerCase();
-  if (chars.length < 12) return `العبارة قصيرة: ${chars.length} من 12 حرفًا على الأقل.`;
+  if (chars.length < 12) return 'عبارة قصيرة. من يحصل على جهازك أو نسختك الاحتياطية قد يخمّنها بسرعة.';
   if (/^[\p{Nd}\s]+$/u.test(p)) return 'أرقام فقط سهلة التخمين. استخدم عدة كلمات.';
   if (new Set(low).size < 6 || (low + low).indexOf(low, 1) < low.length) return 'العبارة مكررة وسهلة التخمين. استخدم كلمات مختلفة.';
   let steps = 0;
@@ -621,6 +623,7 @@ function passField(label) {
   return { input, el: h('div', { class: 'field' }, h('label', { for: id, text: label }), h('div', { class: 'pass' }, input, eye)), take() { const v = input.value; input.value = ''; input.type = 'password'; return v; } };
 }
 const note = (text, cls = '') => h('div', { class: 'note ' + cls }, icon('warn'), h('span', { text }));
+const weakHint = f => { const el = h('p', { class: 'small muted', role: 'status', text: 'أي عبارة مقبولة. الأطول أقوى.' }); f.input.addEventListener('input', () => { const w = passWeakness(f.input.value); el.textContent = w ? `${w} يمكنك المتابعة.` : 'أي عبارة مقبولة. الأطول أقوى.'; }); return el; };
 const errBox = () => h('div', { class: 'err', role: 'alert' });
 const busy = async (btn, label, fn) => { const old = btn.textContent; btn.disabled = true; btn.textContent = label; try { return await fn(); } finally { btn.disabled = false; btn.textContent = old; } };
 
@@ -692,11 +695,11 @@ function gateCreate() {
   const el = gate('أنشئ عبارة مرور لخزنتك المشفّرة', [
     navigator.standalone === false && note('أضف التطبيق إلى الشاشة الرئيسية أولًا، ثم أنشئ العبارة من داخله. بيانات Safari لا تنتقل إليه.'),
     h('div', { class: 'group' }, a.el, b.el),
-    h('p', { class: 'small muted', text: '12 حرفًا على الأقل. الأفضل خمس كلمات عشوائية لا رابط بينها.' }),
+    weakHint(a),
     note('إذا نسيت العبارة فقدت بياناتك نهائيًا. لا يمكن لأحد استعادتها.', 'red'),
     h('label', { class: 'check' }, ok, h('span', { text: 'أفهم أن نسيان العبارة يعني فقدان البيانات نهائيًا.' })),
     err, btn], () => busy(btn, 'جارٍ الإنشاء…', async () => {
-    const bad = passProblem(a.input.value) || (a.input.value !== b.input.value ? 'العبارتان غير متطابقتين.' : !ok.checked ? 'أكّد أنك تفهم أثر نسيان العبارة.' : '');
+    const bad = (!a.input.value ? 'اكتب عبارة المرور.' : '') || (a.input.value !== b.input.value ? 'العبارتان غير متطابقتين.' : !ok.checked ? 'أكّد أنك تفهم أثر نسيان العبارة.' : '');
     err.textContent = bad;
     if (bad) return;
     b.take();
@@ -995,13 +998,13 @@ function passSheet() {
   const cur = passField('العبارة الحالية'), a = passField('العبارة الجديدة'), b = passField('أعد كتابة الجديدة'), err = errBox();
   const btn = h('button', { class: 'btn', type: 'submit', text: 'تغيير العبارة' });
   const l = openSheet({ title: 'تغيير عبارة المرور', cancel: 'إلغاء', body: h('form', { class: 'stack', onsubmit: e => { e.preventDefault(); busy(btn, 'جارٍ إعادة التشفير…', async () => {
-    const bad = !cur.input.value ? 'اكتب العبارة الحالية.' : passProblem(a.input.value) || (a.input.value !== b.input.value ? 'العبارتان الجديدتان غير متطابقتين.' : a.input.value === cur.input.value ? 'اختر عبارة مختلفة عن الحالية.' : '');
+    const bad = !cur.input.value ? 'اكتب العبارة الحالية.' : !a.input.value ? 'اكتب العبارة الجديدة.' : (a.input.value !== b.input.value ? 'العبارتان الجديدتان غير متطابقتين.' : a.input.value === cur.input.value ? 'اختر عبارة مختلفة عن الحالية.' : '');
     err.textContent = bad; if (bad) return;
     const s = S;
     if (s.corrupt && !await confirmDelete('توجد سجلات تالفة', `لا يمكن قراءة ${s.corrupt} من السجلات، وسيحذفها تغيير العبارة.`, 'متابعة وحذفها')) return;
     try { b.take(); await changePass(s, cur.take(), a.take()); if (S !== s) return; l.close(); toast('تغيّرت العبارة. أنشئ نسخة احتياطية جديدة.'); }
     catch (e) { err.textContent = e.name === 'OperationError' ? 'العبارة الحالية غير صحيحة. لم يتغير شيء.' : 'تعذّر تغيير العبارة. لم يتغير شيء.'; }
-  }); } }, group(cur, a, b), note('إذا نسيت العبارة الجديدة فقدت بياناتك نهائيًا.', 'red'), h('p', { class: 'foot', text: 'يُعاد تشفير كل السجلات بمفتاح جديد. النسخ الاحتياطية السابقة تبقى بعبارتها القديمة.' }), err, btn) });
+  }); } }, group(cur, a, b), weakHint(a), note('إذا نسيت العبارة الجديدة فقدت بياناتك نهائيًا.', 'red'), h('p', { class: 'foot', text: 'يُعاد تشفير كل السجلات بمفتاح جديد. النسخ الاحتياطية السابقة تبقى بعبارتها القديمة.' }), err, btn) });
 }
 async function exportSheet() {
   const s = S, text = await makeBackup(s);

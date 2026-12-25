@@ -3,7 +3,7 @@
    node -e 'const f=require("fs"),c=require("crypto"),h=(s,e)=>c.createHash("sha256").update(s).digest(e);let t=f.readFileSync("index.html","utf8");for(const[g,d]of[["script","script-src"],["style","style-src"]]){const b=t.match(new RegExp("<"+g+">([^]*?)</"+g+">"))[1];t=t.replace(new RegExp(d+" .sha256-[^;]*;"),()=>d+" \u0027sha256-"+h(b,"base64")+"\u0027;")}f.writeFileSync("index.html",t);f.writeFileSync("sw.js",f.readFileSync("sw.js","utf8").replace(/^const VERSION = .*$/m,()=>"const VERSION = \""+h(t,"hex").slice(0,12)+"\";"))'
 */
 'use strict';
-const VERSION = "41e94c32b5da";
+const VERSION = "f6248d7c7d6e";
 const CACHE = 'raseedi-' + VERSION;
 const FILES = ['./', './apple-touch-icon.png'];
 
