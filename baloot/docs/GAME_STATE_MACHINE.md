@@ -15,6 +15,7 @@
 | المفاضلة | `compare` | `state`، `claim` | أصحاب المشاريع المتنازعة بالترتيب | `play` |
 | الفرش وبقية الأكلات | `play` | `reveal`، `play`، `claim` | صاحب الدور؛ القيد لأي لاعب | `last_window` |
 | نافذة آخر ورقة | `last_window` | `claim`، `close_window` | اللاعبون ثم السيرفر | `round_end` |
+| كشف ما نزل للمدّعي | `claiming` | `claim` فقط، بلا تراجع | من أرسل `open_claim` | `decision` |
 | القيد | `decision` | `decide` | الفائز بالقيد | الحالة السابقة أو `round_end` |
 | حساب اليد وتحديث النتيجة | داخل الانتقال | | | `round_end` أو `match_end` |
 | اليد التالية | `round_end` | `deal` | السيرفر | `bid1` |

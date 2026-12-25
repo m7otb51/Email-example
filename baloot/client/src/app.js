@@ -1,4 +1,4 @@
-import { Session, SLIP_RATE, SUITS, ashkalEligible, decideBot, randomDealer, revealLimit, shuffledDeck, strength, suitOf, teamOf, view, waiting, withSlip } from './engine/index.js';
+import { Session, canClaim, categoriesFor, claimKey, SLIP_RATE, SUITS, ashkalEligible, decideBot, randomDealer, revealLimit, shuffledDeck, strength, suitOf, teamOf, view, waiting, withSlip } from './engine/index.js';
 import { back, face, pip, uri } from './faces.js';
 import { paintCarpet } from './carpet.js';
 import { tea } from './scene.js';
@@ -44,9 +44,10 @@ function after(before) {
     if (t?.plays.length === 4 && before.record.tricks[n].plays.length === 3) showing = { trick: n, until: Date.now() + 1900 };
   }
   if (s.phase === 'await_deal' && before.phase !== 'await_deal') { toast('توزيعة جديدة'); showing = null; }
-  if (s.phase === 'last_window' && before.phase === 'play') lastWindow = Date.now() + 8000;
+  if (s.phase === 'last_window' && before.phase !== 'last_window') lastWindow = Date.now() + 8000;
   if (before.phase === 'compare' && s.phase === 'play' && s.projectTeam !== null) toast(s.projectTeam === 0 ? 'مشروعكم أعلى' : 'مشروعهم أعلى');
   if (s.phase === 'play' && before.phase !== 'play' && !s.record.tricks[0].plays.length && before.phase !== 'decision') bubbles.clear();
+  if (s.claims.length > before.claims.length && s.claims.at(-1).verdict.penalty === 'void') toast('القيد صحيح: البلوت ما ينحسب لهم', 3000);
   if (s.contract && !before.contract) {
     // أهم معلومة في اليد: صن أو حكم. وأوضحها إذا طلبت حكم وصارت صن
     const c = s.contract, mineLost = c.mode === 'sun' && c.buyer !== ME && s.bids.some(b => b.seat === ME && b.call === 'hokm');
@@ -64,7 +65,7 @@ function announce(seat, a, before) {
   else if (a.type === 'state') say(seat, a.quad ? `أربع ${RANK[a.top]}` : RANK[a.top]);
   else if (a.type === 'reveal') { showReveal(seat, a); say(seat, `فرش ${KIND[before.record.declarations[a.declaration].kind]}`); }
   else if (a.type === 'play') { if (a.baloot) say(seat, 'بلوت'); else if (a.akka) say(seat, 'إيكة'); }
-  else if (a.type === 'claim') say(seat, 'قيد');
+  else if (a.type === 'open_claim' || (a.type === 'claim' && before.phase !== 'claiming')) say(seat, 'قيد');
 }
 function say(seat, text) { bubbles.set(seat, { text, until: Date.now() + 2300 }); setTimeout(() => { const b = bubbles.get(seat); if (b && b.until <= Date.now()) { bubbles.delete(seat); if (game && !$('game').hidden) plates(now()); } }, 2350); }
 
@@ -84,6 +85,7 @@ function step() {
   if (s.phase === 'await_deal') { order = []; return system({ type: 'deal', deck: shuffledDeck() }); }
   if (s.phase === 'round_end' || s.phase === 'match_end') return resultSheet();
   if (s.phase === 'decision' && waiting(s)[0] === ME) return decisionSheet();
+  if (s.phase === 'claiming' && s.claimant === ME) return claimSheet();
   if (s.phase === 'compare' && waiting(s)[0] === ME) return stateSheet();
   for (const seat of [1, 2, 3]) {
     const v = view(s, seat); let a = decideBot(v, cfg.level);
@@ -133,7 +135,7 @@ function layout(v) {
   }
   // الأكلة
   const T = v.record.tricks, n = showing ? showing.trick : T.length - 1;
-  if (['play', 'compare', 'last_window', 'decision'].includes(v.phase) && T[n]) T[n].plays.forEach((p, i) => {
+  if (['play', 'compare', 'last_window', 'claiming', 'decision'].includes(v.phase) && T[n]) T[n].plays.forEach((p, i) => {
     const [x, y] = spot(p.seat), f = p.seat === ME ? null : fanAt(p.seat); put(p.card, p.card, x, y, G.tw, tilt(p.card, p.seat), 30 + i, { from: f && [f[0], f[1], f[2]] });
   });
   if (bench) bench.cards.forEach((c, i, all) => { const m = i - (all.length - 1) / 2; put(`r${c}`, c, G.cx + m * G.tw * 0.52, G.cy, G.tw, m * 4, 46 + i, { from: bench.seat === ME ? [G.cx, G.handY, 0] : fanAt(bench.seat) }); });
@@ -225,7 +227,7 @@ function actions(v) {
         if (mine && !cur.length) out.push(btn('إيكة', () => { armed.akka = !armed.akka; render(); }, armed.akka ? 'toggle on' : 'toggle'));
       }
     }
-    if (T.some(x => x.plays.length)) out.push(btn('قيد', () => claimSheet(), 'main'));
+    if (canClaim(v, ME)) out.push(btn('قيد', askClaim, 'main'));
     if (v.phase === 'last_window' && !showing) out.push(btn('احسب', () => { lastWindow = 0; step(); }));
   }
   if (revealing === null && v.hand.length > 1 && ['bid1', 'bid2', 'doubling', 'play'].includes(v.phase) && !(mine && v.phase.startsWith('bid'))) out.push(btn('رتّب', sortHand));
@@ -280,7 +282,7 @@ function playCard(card) {
 let lastFocus = null;
 function sheet(title, build, { closable = true } = {}) {
   const s = $('sheet'); clearTimeout(timer); if (!sheetOpen) lastFocus = document.activeElement; sheetOpen = true;
-  s.replaceChildren(el('h2', { id: 'sheetTitle', textContent: title })); build(s); s.hidden = $('veil').hidden = false; s.scrollTop = 0; s.focus();
+  s.className = ''; s.replaceChildren(el('h2', { id: 'sheetTitle', textContent: title })); build(s); s.hidden = $('veil').hidden = false; s.scrollTop = 0; s.focus();
   $('veil').onclick = closable ? closeSheet : null; s.onkeydown = e => { if (e.key === 'Escape' && closable) closeSheet(); };
 }
 function closeSheet() { sheetOpen = false; $('sheet').hidden = $('veil').hidden = true; $('sheet').replaceChildren(); lastFocus?.focus?.(); if (game && !$('game').hidden) { if (game.state.phase === 'last_window') lastWindow = Math.max(lastWindow, Date.now() + 3000); render(); schedule(); } }
@@ -301,27 +303,67 @@ function stateSheet() {
   }, { closable: false });
   draw();
 }
+function askClaim() {
+  sheet('تبي تقيّد؟', s => s.append(para('بينكشف لك كل الورق اللي انلعب. بعدها ما تقدر تتراجع، ولازم تثبّت القيد. وإذا طلع غلط ينقلب عليكم.'),
+    row(btn('لا، كمّل', closeSheet), btn('اكشف الورق', () => { closeQuiet(); showing = null; revealing = null; sel.clear(); if (send(ME, { type: 'open_claim' })) claimSheet(); }, 'main'))));
+}
+const BAD = { revoke: 'الورقة اللي قطع فيها', no_ruff: 'الورقة اللي نزلها بدل الدق', no_raise: 'الورقة اللي ما كبّر فيها', locked_lead: 'ورقة الحكم اللي فتح فيها', false_akka: 'الورقة اللي قال معها إيكة', false_baloot: 'الورقة اللي قال معها بلوت' };
+/** بعد الكشف لا يوجد إغلاق. اللاعب والأكلة يُعرفان من الورقة المختارة */
 function claimSheet() {
-  const v = now(), hokm = !!v.record.trump; if (showing) showing = null;
-  let accused = null, category = null, at = null;
-  const draw = () => sheet('قيد على مين؟', s => {
-    s.append(options([[1, WHO[1]], [3, WHO[3]]], accused, x => { accused = x; if (category === 'false_project') at = null; draw(); }));
-    s.append(el('h3', { textContent: 'المخالفة' }), options(Object.entries(CLAIM).filter(([k]) => hokm || ['revoke', 'false_project'].includes(k)), category, x => { category = x; at = null; draw(); }));
-    if (category === 'false_project') {
-      const list = v.record.declarations.flatMap((d, i) => (d.seat === accused ? [[i, KIND[d.kind]]] : []));
-      s.append(el('h3', { textContent: 'أي مشروع؟' }), accused === null ? para('اختر اللاعب أول.') : list.length ? options(list, at, x => { at = x; draw(); }) : para('هذا اللاعب ما أعلن مشروع.'));
-    } else if (category) s.append(el('h3', { textContent: 'في أي أكلة؟' }), options(v.record.tricks.flatMap((t, i) => (t.plays.length ? [[i, String(i + 1)]] : [])), at, x => { at = x; draw(); }));
-    const ok = btn('ثبّت القيد', () => { closeSheet(); send(ME, { type: 'claim', claim: { accused, category, ...(category === 'false_project' ? { declaration: at } : { trick: at }) } }); }, 'main'); ok.disabled = accused === null || !category || at === null;
-    s.append(row(btn('تراجع', closeSheet), ok));
-  });
+  const v = now(), T = v.record.tricks.filter(t => t.plays.length), done = new Set(v.claims.map(c => claimKey(c.claim)));
+  let category = null, bad = null, proof = null, declaration = null;
+  const isNew = c => !done.has(claimKey(c)), foe = s => s === 1 || s === 3;
+  const draw = () => {
+    const y = $('sheet').scrollTop, project = category === 'false_project', needsProof = ['revoke', 'no_ruff', 'no_raise', 'locked_lead'].includes(category);
+    sheet('ثبّت قيدك', s => {
+      s.classList.add('claim');
+      s.append(options(categoriesFor(v.record.mode).map(k => [k, CLAIM[k]]), category, x => { category = x; bad = proof = declaration = null; draw(); }));
+      const step = !category ? 'اختر المخالفة' : project ? 'اختر المشروع الغلط' : !bad ? `اختر ${BAD[category]}` : needsProof ? 'اختر الورقة اللي كشفته، أو ثبّت بدونها' : 'ثبّت القيد';
+      s.append(el('p', { className: 'step', textContent: step }));
+      if (project) {
+        const list = v.record.declarations.flatMap((d, i) => (foe(d.seat) && isNew({ category, accused: d.seat, declaration: i }) ? [[i, `${KIND[d.kind]} ${WHO[d.seat]}`]] : []));
+        s.append(list.length ? options(list, declaration, x => { declaration = x; draw(); }) : para('ما أعلنوا أي مشروع. اختر مخالفة ثانية.'));
+        const shown = v.record.declarations[declaration]?.revealed;
+        if (shown) s.append(el('div', { className: 'trick' }, ...shown.map(c => el('figure', {}, el('img', { src: img(c), alt: name(c) })))));
+      }
+      const grid = el('div', { className: 'played' });
+      grid.append(...[1, 2, 3, 0].map(p => el('b', { textContent: WHO[p] })));
+      T.forEach((t, n) => {
+        for (const p of [1, 2, 3, 0]) {
+          const x = t.plays.find(q => q.seat === p);
+          if (!x) { grid.append(el('span')); continue; }
+          const first = !bad && category && !project && foe(p) && isNew({ category, accused: p, trick: n });
+          const second = bad && needsProof && p === bad.seat && n > bad.trick, chosen = x.card === bad?.card || x.card === proof;
+          const b = el('button', { disabled: !(first || second || chosen) }, el('img', { src: img(x.card), alt: name(x.card) }));
+          b.className = x.card === bad?.card ? 'bad' : x.card === proof ? 'proof' : category && !project && !first && !second ? 'dim' : '';
+          const said = [t.lead === p && 'فتح', x.akka && 'إيكة', x.baloot && 'بلوت'].filter(Boolean).join('، '); if (said) b.append(el('em', { textContent: said }));
+          b.setAttribute('aria-pressed', chosen); b.setAttribute('aria-label', `${WHO[p]}، ${name(x.card)}، الأكلة ${n + 1}${said ? `، ${said}` : ''}`);
+          b.onclick = () => { if (x.card === bad?.card) bad = proof = null; else if (x.card === proof) proof = null; else if (!bad) bad = { card: x.card, seat: p, trick: n }; else proof = x.card; draw(); };
+          grid.append(b);
+        }
+      });
+      s.append(grid);
+      const ok = btn('ثبّت القيد', () => {
+        const claim = project ? { category, accused: v.record.declarations[declaration].seat, declaration } : { category, accused: bad.seat, trick: bad.trick, ...(proof ? { proof } : {}) };
+        closeQuiet(); send(ME, { type: 'claim', claim });
+      }, 'main');
+      ok.disabled = project ? declaration === null : !bad; s.append(el('div', { className: 'row stick' }, ok));
+    }, { closable: false });
+    $('sheet').scrollTop = y;
+  };
   draw();
 }
-const claimText = c => `${c.claim.accused === ME ? 'ك' : WHO[c.claim.accused]}: ${CLAIM[c.claim.category]}${c.claim.trick !== undefined ? `، الأكلة ${c.claim.trick + 1}` : ''}`;
+const claimed = c => game.state.record.tricks[c.claim.trick]?.plays.find(p => p.seat === c.claim.accused)?.card;
+const claimText = c => `${c.claim.accused === ME ? 'ك' : WHO[c.claim.accused]}: ${CLAIM[c.claim.category]}${claimed(c) ? `، ${name(claimed(c))}` : ''}`;
+function proofCards(c) {
+  const list = [[claimed(c), 'ورقة المخالفة'], ...(c.verdict.valid ? [[c.verdict.evidence[0], 'ورقة الإثبات']] : [])].filter(x => x[0]);
+  return list.length ? el('div', { className: 'trick' }, ...list.map(([k, t]) => el('figure', {}, el('img', { src: img(k), alt: name(k) }), t))) : '';
+}
 function decisionSheet() {
   const c = game.state.claims.at(-1), mine = c.by === ME;
   sheet(mine ? 'قيدك صحيح' : 'قيدهم غلط', s => {
-    s.append(para(mine ? claimText(c) : `${WHO[c.by]} قيّد عليك (${CLAIM[c.claim.category]}، الأكلة ${(c.claim.trick ?? 0) + 1}) وما ثبتت المخالفة.`));
-    if (c.verdict.evidence[0]) s.append(el('div', { className: 'trick' }, el('figure', {}, el('img', { src: img(c.verdict.evidence[0]), alt: name(c.verdict.evidence[0]) }), 'ورقة الإثبات')));
+    s.append(para(mine ? claimText(c) : `${WHO[c.by]} قيّد عليك (${CLAIM[c.claim.category]}) وما ثبتت المخالفة.`));
+    s.append(proofCards(c));
     s.append(para('التسجيل ينهي اليد لكم بقيمتها كاملة. إذا كمّلت، يسقط حقك في هذي المخالفة.'), row(btn('كمّل اللعب', () => { closeSheet(); send(ME, { type: 'decide', choice: 'continue' }); }), btn('سجّلها', () => { closeSheet(); send(ME, { type: 'decide', choice: 'record' }); }, 'main')));
   }, { closable: false });
 }
@@ -331,7 +373,7 @@ function resultSheet() {
   const why = { made: `${bought} ${us ? 'ونجحت' : 'ونجح'}.`, failed: `${bought} ${us ? 'وخسرت' : 'وخسر'}.`, doubled: r.winner === 0 ? `كسبتوا ${RAISE[h.level]}.` : `كسبوا ${RAISE[h.level]}.`, kaboot: r.winner === 0 ? 'كبوت لكم.' : 'كبوت عليكم.', qaid: c ? `${WHO[c.by]} ${c.by === ME ? 'قيّدت' : 'قيّد'} ${c.claim.accused === ME ? 'علي' : 'على '}${claimText(c)}. ${c.verdict.valid ? 'القيد صحيح.' : 'القيد غلط وانقلب.'}` : '' }[r.reason];
   sheet(end ? (s.winner === 0 ? 'الصكة لكم' : 'الصكة لهم') : won ? 'اليد لكم' : r.points[0] === r.points[1] ? 'تساويتوا في اليد' : 'اليد لهم', b => {
     b.append(para(why), el('div', { className: 'big' }, ...['لنا', 'لهم'].map((t, i) => el('div', {}, el('b', { textContent: r.points[i] }), el('span', { textContent: t })))));
-    if (r.reason === 'qaid' && c?.verdict.evidence[0]) b.append(el('div', { className: 'trick' }, el('figure', {}, el('img', { src: img(c.verdict.evidence[0]), alt: name(c.verdict.evidence[0]) }), 'ورقة الإثبات')));
+    if (r.reason === 'qaid' && c) b.append(proofCards(c));
     const t = el('table'), line = (a, x, tag = 'td') => t.append(el('tr', {}, ...[a, ...x].map(k => el(tag, { textContent: k }))));
     line('', ['لنا', 'لهم'], 'th'); if (r.reason !== 'qaid') line('الأبناط', r.totals); line('المجموع', s.scores); b.append(t);
     b.append(row(end ? btn('صكة جديدة', () => { closeQuiet(); start(); }, 'main') : btn('اليد الجاية', () => { closeQuiet(); order = []; sel.clear(); showing = null; system({ type: 'deal', deck: shuffledDeck() }); }, 'main')), end ? row(btn('الرئيسية', () => { closeQuiet(); game = null; save(); home(); })) : '');
@@ -356,7 +398,7 @@ function helpSheet() {
   sheet('كيف ألعب؟', s => s.append(el('ul', {}, ...[
     'لعب الورقة: المسها مرتين، أو اسحبها لفوق. اسحبها يمين أو يسار ترتّب يدك.',
     'الطاولة ما تمنعك من الغلط وما تنبهك. إذا قطعت ومعك النوع، يقدر الخصم يقيّد عليك.',
-    'إذا شفت مخالفة اضغط «قيد»، وحدد اللاعب والمخالفة ورقم الأكلة. القيد الغلط ينقلب عليكم.',
+    'إذا شفت مخالفة اضغط «قيد». ينكشف لك كل اللي انلعب، وتختار المخالفة وورقتها. بعد الكشف ما فيه تراجع، والقيد الغلط ينقلب عليكم.',
     'الترتيب في الصن من الأقوى: إكة، عشرة، شايب، بنت، ولد، تسعة، ثمانية، سبعة.',
     'الترتيب في نوع الحكم: ولد، تسعة، إكة، عشرة، شايب، بنت، ثمانية، سبعة. بقية الأنواع على ترتيب الصن، وأي ورقة حكم تاكلها.',
     'المشروع: أعلنه في الأكلة الأولى قبل ورقتك، وافرشه بنفسك في الثانية قبل ورقتك. ما ينحسب إذا نسيته.',
@@ -383,4 +425,8 @@ $('start').onclick = start; $('resume').onclick = table; $('help').onclick = hel
 let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(resize, 120); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) schedule(); });
 resize(); home();
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  // نسخة جديدة وصلت: تُفتح فورًا إذا كان اللاعب في الرئيسية، وإلا في المرة التالية
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => { if (!$('home').hidden && !sheetOpen) location.reload(); }, { once: true });
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}

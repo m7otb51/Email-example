@@ -2,7 +2,7 @@ import { SEATS, isCard, next, other, partner, points, rankOf, suitOf, teamOf } f
 import type { Card, Mode, Rank, Seat, Suit, Team } from './cards.ts';
 import { DEFAULT_RULES } from './config.ts';
 import type { Rules } from './config.ts';
-import { CLAIM_CATEGORIES, balootGenuine, balootSwallowed, claimKey, judge } from './claims.ts';
+import { CLAIM_CATEGORIES, balootGenuine, balootSwallowed, categoriesFor, claimKey, judge } from './claims.ts';
 import type { Claim, ClaimCategory, PublicRecord, Verdict } from './claims.ts';
 import { violationOf, winning } from './play.ts';
 import { KINDS, RAW, VALUE, classify, rankProject } from './projects.ts';
@@ -10,7 +10,7 @@ import type { Kind } from './projects.ts';
 import { matchWinner, scoreQaid, scoreRound } from './scoring.ts';
 import type { Level, Pair, ScoreResult } from './scoring.ts';
 
-export type Phase = 'await_deal' | 'bid1' | 'bid2' | 'confirm' | 'doubling' | 'play' | 'compare' | 'last_window' | 'decision' | 'round_end' | 'match_end';
+export type Phase = 'await_deal' | 'bid1' | 'bid2' | 'confirm' | 'doubling' | 'play' | 'compare' | 'last_window' | 'claiming' | 'decision' | 'round_end' | 'match_end';
 export type BidCall = 'pass' | 'hokm' | 'sun' | 'ashkal';
 export interface Contract { mode: Mode; trump: Suit | null; buyer: Seat; /** من يأخذ المكشوفة */ taker: Seat; ashkal: boolean }
 
@@ -24,6 +24,8 @@ export type Action =
   | { type: 'state'; quad: boolean; top: Rank }
   | { type: 'reveal'; declaration: number; cards: Card[] }
   | { type: 'play'; card: Card; akka?: boolean; baloot?: boolean }
+  /** يكشف كل ما نزل للمدّعي، ويلزمه بعدها تثبيت قيد */
+  | { type: 'open_claim' }
   | { type: 'claim'; claim: Claim }
   | { type: 'decide'; choice: 'record' | 'continue' };
 /** أوامر السيرفر نفسه، لا تُقبل من لاعب */
@@ -41,7 +43,7 @@ export interface GameState {
   contract: Contract | null; level: Level; doubler: Seat | null; locked: boolean;
   record: PublicRecord; turn: Seat | null;
   contested: number[]; projectTeam: Team | null; strongest: number | null;
-  claims: ClaimRecord[]; resume: Phase | null; audit: AuditEntry[];
+  claims: ClaimRecord[]; resume: Phase | null; claimant: Seat | null; audit: AuditEntry[];
   result: ScoreResult | null; history: { round: number; contract: Contract | null; level: Level; result: ScoreResult | null }[];
 }
 export type Rejection = 'not_your_turn' | 'wrong_phase' | 'not_your_card' | 'not_available' | 'already_claimed' | 'malformed';
@@ -54,7 +56,7 @@ export function newGame(dealer: Seat, rules: Partial<Rules> = {}): GameState {
     rules: { ...DEFAULT_RULES, ...rules }, phase: 'await_deal', round: 1, dealer, scores: [0, 0], winner: null, turnId: 0,
     deck: [], exposed: null, hands: [[], [], [], []], original: [[], [], [], []], queue: [], bids: [], bid: null, priority: false,
     contract: null, level: 1, doubler: null, locked: false, record: emptyRecord(), turn: null, contested: [], projectTeam: null, strongest: null,
-    claims: [], resume: null, audit: [], result: null, history: []
+    claims: [], resume: null, claimant: null, audit: [], result: null, history: []
   };
 }
 /** ترتيب الدور من يمين الموزع إلى الموزع */
@@ -88,6 +90,7 @@ export function apply(prev: GameState, seat: Seat | 'system', a: Action | System
     case 'state': stateProject(s, seat, a.quad, a.top); break;
     case 'reveal': reveal(s, seat, a.declaration, a.cards); break;
     case 'play': play(s, seat, a.card, !!a.akka, !!a.baloot); break;
+    case 'open_claim': openClaim(s, seat); break;
     case 'claim': claim(s, seat, a.claim); break;
     case 'decide': decide(s, seat, a.choice); break;
     default: deny('malformed'); // ومنها أوامر السيرفر إذا أرسلها لاعب
@@ -105,7 +108,7 @@ function deal(s: GameState, deck: Card[]): void {
   for (const n of [3, 2]) for (const p of order(s.dealer)) { s.hands[p].push(...deck.slice(i, i + n)); i += n; }
   s.exposed = deck[i++]; s.deck = deck.slice(i); s.original = [[], [], [], []];
   Object.assign(s, { phase: 'bid1', queue: order(s.dealer), bids: [], bid: null, priority: false, contract: null, level: 1, doubler: null, locked: false,
-    record: emptyRecord(), turn: null, contested: [], projectTeam: null, strongest: null, claims: [], resume: null, audit: [], result: null });
+    record: emptyRecord(), turn: null, contested: [], projectTeam: null, strongest: null, claims: [], resume: null, claimant: null, audit: [], result: null });
   s.turnId++;
 }
 function redeal(s: GameState, dealer: Seat): void { s.phase = 'await_deal'; s.dealer = dealer; s.queue = []; s.turnId++; }
@@ -252,17 +255,32 @@ function play(s: GameState, seat: Seat, card: Card, akka: boolean, baloot: boole
 }
 
 // ───────── القيد
-function claim(s: GameState, seat: Seat, c: Claim): void {
+/** هل بقي شيء يمكن القيد عليه؟ حتى لا يُلزَم المدّعي بقيد غير ممكن */
+export function canClaim(s: Pick<GameState, 'record' | 'claims'>, seat: Seat): boolean {
+  const done = new Set(s.claims.map(r => claimKey(r.claim))), foe = (x: Seat) => teamOf(x) !== teamOf(seat), cats = categoriesFor(s.record.mode);
+  return s.record.declarations.some((d, declaration) => foe(d.seat) && !done.has(claimKey({ category: 'false_project', accused: d.seat, declaration }))) ||
+    s.record.tricks.some((t, trick) => t.plays.some(p => foe(p.seat) && cats.some(category => category !== 'false_project' && !done.has(claimKey({ category, accused: p.seat, trick })))));
+}
+function openClaim(s: GameState, seat: Seat): void {
   if (!['play', 'compare', 'last_window'].includes(s.phase)) deny('wrong_phase');
+  if (!canClaim(s, seat)) deny('not_available');
+  s.resume = s.phase; s.phase = 'claiming'; s.claimant = seat; s.turnId++;
+}
+function claim(s: GameState, seat: Seat, c: Claim): void {
+  if (!['play', 'compare', 'last_window', 'claiming'].includes(s.phase)) deny('wrong_phase');
+  if (s.phase === 'claiming' && s.claimant !== seat) deny('not_your_turn');
   if (!c || !CLAIM_CATEGORIES.includes(c.category) || !SEATS.includes(c.accused)) deny('malformed');
   if (!Number.isInteger(c.category === 'false_project' ? c.declaration : c.trick)) deny('malformed');
   if (teamOf(c.accused) === teamOf(seat)) deny('not_available');
   if (c.category === 'false_project' ? s.record.declarations[c.declaration ?? -1]?.seat !== c.accused : !played(s, c.accused, c.trick ?? -1)) deny('malformed');
+  if (c.proof !== undefined && !s.record.tricks.some(t => t.plays.some(p => p.seat === c.accused && p.card === c.proof))) deny('malformed');
   if (s.claims.some(r => claimKey(r.claim) === claimKey(c))) deny('already_claimed');
   const verdict = judge(s.record, s.original as unknown as Record<Seat, Card[]>, c, s.rules);
   const decider = verdict.valid ? (verdict.penalty === 'qaid' ? seat : null) : c.accused; // القيد الغلط ينقلب
-  s.claims.push({ by: seat, claim: { category: c.category, accused: c.accused, ...(c.category === 'false_project' ? { declaration: c.declaration } : { trick: c.trick }) }, verdict, decider });
-  if (decider !== null) { s.resume = s.phase; s.phase = 'decision'; s.turnId++; }
+  s.claims.push({ by: seat, claim: { category: c.category, accused: c.accused, ...(c.category === 'false_project' ? { declaration: c.declaration }     : { trick: c.trick }), ...(c.proof ? { proof: c.proof } : {}) }, verdict, decider });
+  const back = s.phase === 'claiming' ? s.resume : s.phase;
+  s.claimant = null; s.turnId++;
+  if (decider !== null) { s.resume = back; s.phase = 'decision'; } else { s.phase = back!; s.resume = null; }
 }
 function decide(s: GameState, seat: Seat, choice: 'record' | 'continue'): void {
   if (s.phase !== 'decision') deny('wrong_phase');

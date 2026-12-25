@@ -28,6 +28,22 @@ test('القيد الغلط ينقلب، ولا يكشف ورقًا', () => {
   assert.deepEqual(run(s, [1, { type: 'decide', choice: 'record' }]).scores, [0, 16]);
   assert.equal(run(s, [1, { type: 'decide', choice: 'continue' }]).phase, 'play');
 });
+test('كشف الأكلات يلزم بالقيد: لا تراجع ولا لعب ولا قيد من غيره', () => {
+  const open: Action = { type: 'open_claim' };
+  assert.equal(code(() => run(hokm0(H), ...plays(0, 'AH'), [0, open])), 'not_available', 'ما لعب أي خصم بعد');
+  const s = run(hokm0(H), ...plays(0, 'AH AC'), [0, open]);
+  assert.deepEqual([s.phase, view(s, 1).waiting, view(s, 1).claimant], ['claiming', [0], 0]);
+  for (const [p, a] of [[2, { type: 'play', card: '8H' }], [0, open], [2, open], [0, { type: 'decide', choice: 'continue' }], [2, claim('revoke', 1, { trick: 0 })]] as [Seat, Action][]) assert.notEqual(code(() => run(s, [p, a])), 'accepted');
+  const ok = run(s, [0, claim('revoke', 1, { trick: 0 })]); assert.deepEqual([ok.phase, ok.resume, ok.claimant], ['decision', 'play', null]);
+  assert.equal(run(ok, [0, { type: 'decide', choice: 'continue' }]).phase, 'play');
+  const bad = run(s, [0, claim('no_ruff', 1, { trick: 0 })]); assert.deepEqual(view(bad, 0).waiting, [1]);
+});
+test('ورقة الإثبات: تُعرض إذا كانت صحيحة، والخاطئة لا تغيّر الحكم', () => {
+  const s = run(hokm0(H), ...plays(0, 'AH AC 8H 8S'), ...plays(3, '7D QD JH'));
+  const v = (proof: Card) => verdict(run(s, [0, { type: 'claim', claim: { category: 'revoke', accused: 1, trick: 0, proof } }]));
+  assert.deepEqual([v('JH').valid, v('JH').evidence], [true, ['JH']]); assert.deepEqual([v('AC').valid, v('AC').evidence], [true, ['TH']]);
+  assert.equal(code(() => v('8S')), 'malformed');
+});
 test('نوع المخالفة أو اللاعب الخطأ يجعل القيد غلطًا', () => {
   const s = run(hokm0(H), ...plays(0, 'AH AC 8H 8S'));
   assert.equal(verdict(run(s, [0, claim('no_ruff', 1, { trick: 0 })])).valid, false);

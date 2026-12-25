@@ -14,9 +14,10 @@ export interface Trick { lead: Seat; plays: Play[]; winner: Seat | null }
 /** ما حدث على الطاولة علنًا. لا يحوي أي ورقة مستورة. */
 export interface PublicRecord { mode: Mode; trump: Suit | null; locked: boolean; tricks: Trick[]; declarations: Declaration[] }
 
-export interface Claim { category: ClaimCategory; accused: Seat; /** رقم الأكلة من 0 */ trick?: number; /** رقم الإعلان من 0 */ declaration?: number }
+export interface Claim { category: ClaimCategory; accused: Seat; /** رقم الأكلة من 0 */ trick?: number; /** رقم الإعلان من 0 */ declaration?: number; /** ورقة نزلت لاحقًا ويرى المدّعي أنها كشفته. اختيارية ولا تغيّر الحكم (U-26) */ proof?: Card }
 export interface Verdict { valid: boolean; penalty: 'qaid' | 'void' | null; /** أوراق الإثبات المكشوفة */ evidence: Card[] }
 
+export const categoriesFor = (mode: Mode): readonly ClaimCategory[] => (mode === 'sun' ? ['revoke', 'false_project'] : CLAIM_CATEGORIES);
 export const claimKey = (c: Claim): string => `${c.category}:${c.accused}:${c.category === 'false_project' ? 'd' + c.declaration : 't' + c.trick}`;
 
 export function handBefore(rec: PublicRecord, original: readonly Card[], seat: Seat, trick: number): Card[] {
@@ -79,5 +80,5 @@ export function judge(rec: PublicRecord, original: Record<Seat, readonly Card[]>
   const led = suitOf(trick.plays[0].card);
   const proof = hand.filter(c => c !== play.card && (category === 'revoke' ? suitOf(c) === led : category === 'locked_lead' ? suitOf(c) !== rec.trump : suitOf(c) === rec.trump));
   proof.sort((a, b) => strength(b, rec.trump) - strength(a, rec.trump));
-  return { valid: true, penalty: 'qaid', evidence: proof.slice(0, 1) };
+  return { valid: true, penalty: 'qaid', evidence: claim.proof && proof.includes(claim.proof) ? [claim.proof] : proof.slice(0, 1) };
 }
