@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-V2gErNkzpPKPFzte0twF8F8JItsRziWR+Wx5DVCk3kM='; style-src 'sha256-AGY7kd/eVg96Ap6pS1bkZ9EC4wOBRhMC5r498zr4Nq4='; img-src 'self'; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; require-trusted-types-for 'script'; trusted-types raseedi">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="رصيدي">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f1f3f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="apple-touch-icon.png">
+<title>رصيدي</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f1f3f5; --sheet: #f1f3f5; --cell: #fff; --fill: #e3e7ea; --press: #e9edef;
+  --text: #10191d; --text2: #56636a; --line: #d5dbdf;
+  --tint: #0d5c70; --on-tint: #fff; --tint-soft: #dcecf0;
+  --red: #b3261e; --red-soft: #fbe6e4; --amber: #7d4c00; --amber-soft: #fbeccf;
+  --green: #17663a; --green-soft: #daf0e2;
+  --bar: rgba(241,243,245,.78); --tabbar: rgba(255,255,255,.74); --edge: rgba(16,25,29,.08);
+  --card-a: #14677c; --card-b: #0a3541; --card-text: #fff; --card-text2: #c0dde5;
+  --shadow: 0 10px 30px rgba(10,40,50,.14), 0 2px 6px rgba(10,40,50,.08);
+  --ease: cubic-bezier(.32,.72,0,1);
+  --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
+  --kb: 0px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000; --sheet: #111416; --cell: #1c2023; --fill: #2a3034; --press: #2a3034;
+    --text: #f3f6f7; --text2: #a0acb2; --line: #30373a;
+    --tint: #72cbe0; --on-tint: #042a34; --tint-soft: #14353e;
+    --red: #ff9a91; --red-soft: #431a17; --amber: #f3c373; --amber-soft: #3d2c0c;
+    --green: #86d9a5; --green-soft: #12351f;
+    --bar: rgba(0,0,0,.72); --tabbar: rgba(34,39,42,.76); --edge: rgba(255,255,255,.1);
+    --card-a: #125b6e; --card-b: #082a34;
+    --shadow: 0 10px 30px rgba(0,0,0,.5);
+  }
+}
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html { font-size: 17px; }
+/* حجم النص يتبع إعداد «حجم النص» في iOS */
+@supports (font: -apple-system-body) { html { font: -apple-system-body; } }
+html, body { height: 100%; overflow: hidden; background: var(--bg); overscroll-behavior: none; }
+body {
+  font-family: -apple-system, system-ui, "SF Arabic", "Segoe UI", sans-serif;
+  color: var(--text); line-height: 1.5; -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased; accent-color: var(--tint); caret-color: var(--tint);
+}
+::selection { background: var(--tint-soft); color: var(--text); }
+button, input, textarea, select { font: inherit; color: inherit; border: 0; background: none; border-radius: 0; }
+button { cursor: pointer; min-height: 44px; min-width: 44px; padding: 0; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+button:disabled { opacity: .45; cursor: default; }
+:focus-visible { outline: 3px solid var(--tint); outline-offset: 2px; }
+h1, h2, h3 { font-weight: 700; line-height: 1.3; text-wrap: balance; }
+h1:focus, h2:focus { outline: none; }
+svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+[dir=auto] { text-align: right; }
+.chip, .tag { text-align: center; }
+.num { font-variant-numeric: tabular-nums; }
+.wrap { overflow-wrap: anywhere; white-space: pre-wrap; }
+.muted { color: var(--text2); }
+.small { font-size: .88rem; }
+
+#root { position: fixed; inset: 0; }
+html.covered #root, html.covered #toast { visibility: hidden !important; }
+html.covered #root * { visibility: hidden !important; }
+#cover { position: fixed; inset: 0; z-index: 100; display: none; place-items: center; background: var(--bg); color: var(--tint); }
+html.covered #cover { display: grid; }
+#cover svg { width: 72px; height: 72px; }
+
+/* الشاشة والشريط العلوي */
+.app { position: absolute; inset: 0; background: var(--bg); transition: transform .42s var(--ease), border-radius .42s var(--ease); transform-origin: 50% 0; overflow: hidden; }
+.app.back { transform: translateY(calc(var(--st) * .5 + 6px)) scale(.94); border-radius: 22px; }
+.screen { position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: calc(var(--st) + 48px) 16px calc(var(--sb) + 104px); }
+.screen > * { max-width: 640px; margin-inline: auto; }
+.screen.enter { animation: fade .22s ease-out; }
+@keyframes fade { from { opacity: 0; } }
+.bar { position: absolute; inset: 0 0 auto; z-index: 5; height: calc(var(--st) + 48px); padding: var(--st) 8px 0; display: flex; align-items: center; justify-content: flex-end; }
+.bar::before { content: ""; position: absolute; inset: 0; background: var(--bar); -webkit-backdrop-filter: saturate(1.8) blur(22px); backdrop-filter: saturate(1.8) blur(22px); border-bottom: .5px solid var(--line); opacity: 0; transition: opacity .2s; }
+.bar.stuck::before { opacity: 1; }
+.bar-title { position: absolute; inset: var(--st) 100px 0; display: grid; place-items: center; font-weight: 600; opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .25s var(--ease); pointer-events: none; }
+.bar.stuck .bar-title { opacity: 1; transform: none; }
+.bar button { position: relative; color: var(--tint); display: grid; place-items: center; border-radius: 50%; transition: background .2s, transform .2s var(--ease); }
+.bar button:active { background: var(--fill); transform: scale(.92); }
+.large { font-size: 2rem; padding: 2px 4px 14px; letter-spacing: 0; }
+
+/* شريط التنقل */
+.tabs { position: absolute; z-index: 6; inset-inline: 12px; bottom: max(10px, calc(var(--sb) - 8px)); max-width: 480px; margin-inline: auto; display: grid; grid-template-columns: repeat(5, 1fr); padding: 5px; border-radius: 32px; background: var(--tabbar); -webkit-backdrop-filter: saturate(1.9) blur(26px); backdrop-filter: saturate(1.9) blur(26px); border: .5px solid var(--edge); box-shadow: var(--shadow); }
+.tabs .pill { position: absolute; top: 5px; bottom: 5px; inset-inline-start: 5px; width: calc((100% - 10px) / 5); border-radius: 27px; background: var(--tint-soft); transition: transform .42s var(--ease); }
+.tabs button { position: relative; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; font-weight: 500; color: var(--text2); border-radius: 27px; transition: color .2s, transform .2s var(--ease); }
+.tabs button:active { transform: scale(.94); }
+.tabs button[aria-current] { color: var(--tint); font-weight: 600; }
+
+/* القوائم المجمّعة */
+.group { background: var(--cell); border-radius: 22px; overflow: hidden; }
+.sec { font-size: 1.12rem; padding: 28px 4px 10px; }
+.foot { font-size: .82rem; color: var(--text2); padding: 8px 16px 0; }
+.row { position: relative; width: 100%; min-height: 52px; padding: 12px 16px; display: flex; align-items: center; gap: 12px; text-align: start; transition: background .25s; }
+button.row:active { background: var(--press); transition-duration: 0s; }
+button.row:focus-visible { outline-offset: -4px; border-radius: 22px; }
+.row + .row::before, .field + .field::before { content: ""; position: absolute; top: 0; inset-inline: 16px 0; border-top: .5px solid var(--line); }
+.row .main { flex: 1; min-width: 0; }
+.row .t { font-weight: 600; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.row .s { font-size: .88rem; color: var(--text2); overflow-wrap: anywhere; }
+.row > svg { color: var(--tint); }
+.row > svg.chev { width: 16px; height: 16px; color: var(--text2); opacity: .7; }
+.row.danger, .row.danger > svg { color: var(--red); }
+.val { color: var(--text2); text-align: end; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 6px; }
+.tag { display: inline-flex; align-items: center; gap: 4px; font-size: .78rem; font-weight: 500; line-height: 1.4; padding: 3px 9px; border-radius: 99px; background: var(--fill); color: var(--text); max-width: 100%; overflow-wrap: anywhere; }
+.tag svg { width: 13px; height: 13px; stroke-width: 2.2; }
+.tag.tint { background: var(--tint-soft); color: var(--tint); }
+.tag.amber { background: var(--amber-soft); color: var(--amber); }
+.tag.green { background: var(--green-soft); color: var(--green); }
+.tag.red { background: var(--red-soft); color: var(--red); }
+
+/* الرئيسية */
+.balance { border-radius: 28px; padding: 22px 22px 20px; color: var(--card-text); background: linear-gradient(155deg, var(--card-a), var(--card-b)); box-shadow: var(--shadow); }
+.balance .top { display: flex; align-items: baseline; gap: 10px; }
+.balance .big { font-size: 3.6rem; font-weight: 700; line-height: 1.1; }
+.balance .unit { font-size: 1.15rem; font-weight: 600; }
+.balance dl { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; padding-top: 16px; border-top: .5px solid rgba(255,255,255,.28); }
+.balance dt { font-size: .88rem; color: var(--card-text2); }
+.balance dd { font-size: 1.35rem; font-weight: 600; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding-top: 14px; }
+
+/* الأزرار */
+.btn { width: 100%; min-height: 52px; padding: 10px 16px; border-radius: 18px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--tint); color: var(--on-tint); transition: transform .25s var(--ease), opacity .2s; }
+.btn:active:not(:disabled) { transform: scale(.97); opacity: .85; }
+.btn.soft { background: var(--tint-soft); color: var(--tint); }
+.btn.plain { background: none; color: var(--tint); }
+.stack { display: grid; gap: 10px; }
+
+/* البحث والفلاتر */
+.search { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 12px; border-radius: 14px; background: var(--fill); color: var(--text2); }
+.search svg { width: 20px; height: 20px; }
+.search input { flex: 1; min-width: 0; min-height: 44px; font-size: max(16px, 1rem); color: var(--text); outline: none; -webkit-appearance: none; appearance: none; }
+.search:focus-within { box-shadow: inset 0 0 0 2px var(--tint); }
+input::-webkit-search-cancel-button { display: none; }
+::placeholder { color: var(--text2); opacity: 1; }
+.chips { display: flex; gap: 8px; overflow-x: auto; margin-inline: -16px; padding: 12px 16px 14px; scrollbar-width: none; }
+.screen > .chips { max-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex: none; min-height: 44px; padding: 6px 16px; border-radius: 99px; background: var(--cell); font-size: .94rem; font-weight: 500; transition: background .2s, color .2s, transform .2s var(--ease); }
+.chip:active { transform: scale(.95); }
+.chip[aria-pressed=true] { background: var(--tint); color: var(--on-tint); }
+.field .chips { margin: 0 -16px -10px; padding: 8px 16px 10px; }
+.field .chip { background: var(--fill); }
+.field .chip[aria-pressed=true] { background: var(--tint); }
+.empty { text-align: center; padding: 56px 24px; display: grid; justify-items: center; gap: 8px; }
+.empty > svg { width: 48px; height: 48px; color: var(--tint); stroke-width: 1.4; margin-bottom: 6px; }
+.empty .btn { width: auto; margin-top: 12px; padding-inline: 24px; }
+
+/* الأوراق */
+.layer { position: absolute; inset: 0; z-index: 20; }
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.38); animation: fade .3s ease-out; transition: opacity .28s; }
+.sheet { position: absolute; inset: calc(var(--st) + 14px) 0 0; max-width: 680px; margin-inline: auto; background: var(--sheet); border-radius: 30px 30px 0 0; display: flex; flex-direction: column; overflow: hidden; animation: rise .46s var(--ease); transition: transform .32s var(--ease); }
+@keyframes rise { from { transform: translateY(100%); } }
+.layer.out .scrim { opacity: 0; }
+.layer.out .sheet, .layer.out .action { transform: translateY(105%) !important; }
+.sheet.drag { transition: none; }
+.s-head { position: relative; flex: none; padding: 18px 10px 8px; display: grid; grid-template-columns: minmax(72px, auto) 1fr minmax(72px, auto); align-items: center; touch-action: none; }
+.s-head::before { content: ""; position: absolute; top: 7px; left: 50%; width: 38px; height: 5px; margin-left: -19px; border-radius: 9px; background: var(--text2); opacity: .4; }
+.s-head h2 { font-size: 1.05rem; text-align: center; }
+.s-head button { padding-inline: 10px; color: var(--tint); border-radius: 14px; }
+.s-head button:active { opacity: .5; }
+.s-head .done { font-weight: 700; justify-self: end; }
+.s-head .cancel { justify-self: start; }
+.s-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 16px calc(var(--sb) + 32px + var(--kb)); }
+.s-body > * + * { margin-top: 16px; }
+.s-body > .sec { padding: 8px 4px 0; }
+.s-body > .foot { margin-top: 0; }
+.action { position: absolute; inset: auto 10px max(10px, var(--sb)); max-width: 480px; margin-inline: auto; background: var(--cell); border-radius: 30px; padding: 22px 16px 16px; animation: rise .4s var(--ease); transition: transform .26s var(--ease); max-height: calc(100% - var(--st) - 20px); overflow-y: auto; }
+.action h2 { font-size: 1.1rem; text-align: center; }
+.action p { text-align: center; color: var(--text2); padding-top: 6px; font-size: .94rem; }
+.action .stack { padding-top: 18px; }
+.btn.danger { background: var(--red-soft); color: var(--red); }
+.btn.quiet { background: var(--fill); color: var(--text); }
+
+/* الحقول */
+.field { position: relative; display: block; padding: 10px 16px; }
+.field label { display: block; font-size: .85rem; font-weight: 500; color: var(--text2); }
+.field input, .field textarea, .field select { display: block; width: 100%; min-height: 44px; padding: 8px 0; font-size: max(16px, 1rem); outline: none; -webkit-appearance: none; appearance: none; }
+.field textarea { resize: none; min-height: 76px; line-height: 1.55; overflow: hidden; }
+.field input::-webkit-date-and-time-value { text-align: start; }
+.field:focus-within label { color: var(--tint); }
+.field:focus-within { box-shadow: inset 0 0 0 2px var(--tint); border-radius: 12px; }
+.field:first-child:focus-within { border-start-start-radius: 22px; border-start-end-radius: 22px; }
+.field:last-child:focus-within { border-end-start-radius: 22px; border-end-end-radius: 22px; }
+.field .hint { font-size: .82rem; color: var(--text2); }
+.sel { position: relative; }
+.sel svg { position: absolute; inset-inline-end: 0; top: 13px; width: 18px; height: 18px; color: var(--text2); pointer-events: none; }
+.pass { display: flex; align-items: center; }
+.pass input { flex: 1; min-width: 0; }
+.pass button { color: var(--text2); display: grid; place-items: center; margin-inline-end: -10px; }
+.note { display: flex; gap: 10px; padding: 12px 14px; border-radius: 16px; font-size: .9rem; background: var(--amber-soft); color: var(--amber); font-weight: 500; }
+.note svg { width: 20px; height: 20px; margin-top: 2px; }
+.note.red { background: var(--red-soft); color: var(--red); }
+.err { color: var(--red); font-weight: 500; font-size: .92rem; padding-inline: 4px; }
+.err:empty { display: none; }
+.check { display: flex; align-items: flex-start; gap: 12px; padding: 12px 4px; min-height: 44px; }
+.check input { width: 24px; height: 24px; flex: none; margin: 0; }
+.kv { padding: 12px 16px; position: relative; }
+.kv + .kv::before { content: ""; position: absolute; top: 0; inset-inline: 16px 0; border-top: .5px solid var(--line); }
+.kv dt { font-size: .85rem; color: var(--text2); font-weight: 500; }
+.kv a { color: var(--tint); display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; text-underline-offset: 4px; }
+.preview { width: 100%; height: 46vh; padding: 14px 16px; border-radius: 22px; background: var(--cell); font-size: max(16px, .94rem); line-height: 1.6; resize: none; display: block; }
+input[type=file] { display: none; }
+
+/* القفل */
+.gate { position: absolute; inset: 0; overflow-y: auto; padding: calc(var(--st) + 24px) 20px calc(var(--sb) + 24px + var(--kb)); display: grid; }
+.gate form { width: 100%; max-width: 420px; margin: auto; display: grid; gap: 16px; animation: gate .5s var(--ease); }
+@keyframes gate { from { opacity: 0; transform: translateY(14px); } }
+.gate .mark { width: 76px; height: 76px; border-radius: 22px; margin: 0 auto; display: grid; place-items: center; color: #fff; background: linear-gradient(155deg, var(--card-a), var(--card-b)); box-shadow: var(--shadow); }
+.gate .mark svg { width: 46px; height: 46px; }
+.gate h1 { font-size: 1.9rem; text-align: center; }
+.gate .lead { text-align: center; color: var(--text2); margin-top: -10px; }
+.shake { animation: shake .36s ease-out; }
+@keyframes shake { 20% { transform: translateX(9px); } 45% { transform: translateX(-7px); } 70% { transform: translateX(4px); } }
+
+/* المراجعة */
+.screen.review { display: flex; flex-direction: column; overflow: hidden; }
+.screen.review > * { width: 100%; }
+.deck { position: relative; flex: 1; min-height: 0; margin-bottom: 30px; perspective: 1400px; }
+.ghost { position: absolute; inset: 0; border-radius: 30px; background: var(--card-a); }
+.ghost { transform-origin: 50% 100%; }
+.ghost.a { transform: translateY(8px) scale(.94); opacity: .55; }
+.ghost.b { transform: translateY(16px) scale(.88); opacity: .3; }
+.throw { position: absolute; inset: 0; touch-action: pan-y; transition: transform .38s var(--ease), opacity .3s; perspective: 1400px; }
+.throw.drag { transition: none; }
+.flip { position: absolute; inset: 0; transform-style: preserve-3d; -webkit-transform-style: preserve-3d; transition: transform .6s var(--ease); cursor: pointer; }
+.flip.on { transform: rotateY(180deg); }
+.face { position: absolute; inset: 0; border-radius: 30px; padding: 26px 24px; -webkit-backface-visibility: hidden; backface-visibility: hidden; overflow: hidden; }
+.front { color: var(--card-text); background: linear-gradient(155deg, var(--card-a), var(--card-b)); box-shadow: var(--shadow); display: flex; flex-direction: column; }
+.front h2 { font-size: 1.75rem; margin-block: auto; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; overflow: hidden; }
+.front .meta { color: var(--card-text2); font-size: .94rem; overflow-wrap: anywhere; }
+.rear { transform: rotateY(180deg); background: var(--cell); box-shadow: var(--shadow); overflow-y: auto; overscroll-behavior: contain; }
+.rear h3 { font-size: .94rem; color: var(--tint); }
+.rear p + h3 { margin-top: 16px; }
+.nav3 { flex: none; display: grid; grid-template-columns: 52px 1fr 52px; gap: 10px; }
+.nav3 .round { min-height: 52px; border-radius: 50%; background: var(--cell); color: var(--tint); display: grid; place-items: center; transition: transform .2s var(--ease); }
+.nav3 .round:active { transform: scale(.92); }
+
+#toast { position: fixed; z-index: 60; inset-inline: 20px; bottom: calc(var(--sb) + 92px); display: grid; justify-items: center; pointer-events: none; }
+#toast div { background: var(--text); color: var(--bg); padding: 11px 20px; border-radius: 99px; font-size: .92rem; font-weight: 500; box-shadow: var(--shadow); animation: gate .32s var(--ease); max-width: 420px; text-align: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .16s !important; transition-duration: .01s !important; }
+  .sheet, .action, .gate form, #toast div { animation-name: fade; }
+  .shake { animation: none; }
+  .app.back { transform: none; border-radius: 0; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --bar: var(--bg); --tabbar: var(--cell); }
+}
+@media print { body { display: none; } }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="cover" aria-hidden="true"></div>
+<noscript>يحتاج «رصيدي» إلى JavaScript.</noscript>
+<script>
+'use strict';
+(() => {
+/* ───────────── ثوابت ───────────── */
+const V = 1, ITER = 1_000_000, MIN_ITER = 600_000, MAX_ITER = 10_000_000;
+const IDLE_MS = 120_000, HIDDEN_MS = 30_000, MAX_FILE = 50 * 1024 * 1024, MAX_TEXT = 20_000;
+const STATUS = { interested: ['مهتم', ''], applied: ['قدمت', 'tint'], interview: ['مقابلة', 'amber'], offer: ['عرض', 'green'], rejected: ['رفض', 'red'] };
+const ACH = [['title', 'العنوان'], ['date', 'التاريخ'], ['org', 'الجهة'], ['situation', 'الموقف'], ['task', 'المهمة'], ['action', 'ما فعلته'], ['result', 'النتيجة'], ['impact', 'الرقم أو الأثر'], ['skills', 'المهارات'], ['cvAr', 'جملة السيرة بالعربي'], ['cvEn', 'جملة السيرة بالإنجليزي']];
+const APP = [['company', 'الشركة'], ['role', 'المسمى'], ['url', 'الرابط'], ['appliedAt', 'تاريخ التقديم'], ['status', 'الحالة'], ['followUp', 'موعد المتابعة'], ['notes', 'ملاحظات']];
+const SECRET_NOTE = 'لا تسجل معلومات سرية من جهة العمل.';
+
+/* ───────────── التشفير (Web Crypto فقط) ───────────── */
+const te = new TextEncoder(), td = new TextDecoder('utf-8', { fatal: true });
+const rand = n => crypto.getRandomValues(new Uint8Array(n));
+const newId = () => Array.from(rand(16), b => b.toString(16).padStart(2, '0')).join('');
+const b64 = u8 => { let s = ''; for (const b of u8) s += String.fromCharCode(b); return btoa(s); };
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+// حشو إلى أحجام موحّدة (2KB ثم مضاعفاتها) حتى لا يكشف الحجم طول النص
+function pad(bytes) {
+  let size = 2048;
+  while (size < bytes.length + 4) size *= 2;
+  const out = new Uint8Array(size);
+  new DataView(out.buffer).setUint32(0, bytes.length);
+  out.set(bytes, 4);
+  return out;
+}
+function unpad(buf) {
+  const len = new DataView(buf).getUint32(0);
+  if (len > buf.byteLength - 4) throw new Error('format');
+  return new Uint8Array(buf, 4, len);
+}
+async function encrypt(key, value, aad) {
+  const iv = rand(12);
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: te.encode(aad) }, key, pad(te.encode(JSON.stringify(value))));
+  return { iv, ct: new Uint8Array(ct) };
+}
+async function decrypt(key, { iv, ct }, aad) {
+  const buf = await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: te.encode(aad) }, key, ct);
+  return JSON.parse(td.decode(unpad(buf)));
+}
+async function deriveKek(pass, salt, iterations) {
+  const base = await crypto.subtle.importKey('raw', te.encode(pass.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, base, { name: 'AES-GCM', length: 256 }, false, ['wrapKey', 'unwrapKey']);
+}
+const wrapAad = v => `raseedi|wrap|v${v.v}|PBKDF2-SHA-256|${v.iterations}|${b64(v.salt)}`;
+const recAad = id => `raseedi|record|v${V}|${id}`;
+const backupAad = v => `raseedi|backup|v${v.v}|${v.iterations}|${b64(v.salt)}|${b64(v.wrapIv)}|${b64(v.wrapped)}`;
+
+async function openVault(v, pass) {
+  if (v.v !== V || !(v.iterations >= MIN_ITER && v.iterations <= MAX_ITER)) throw new Error('version');
+  const kek = await deriveKek(pass, v.salt, v.iterations);
+  // المفتاح المفكوك غير قابل للاستخراج من المتصفح
+  return crypto.subtle.unwrapKey('raw', v.wrapped, kek, { name: 'AES-GCM', iv: v.wrapIv, additionalData: te.encode(wrapAad(v)) }, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+async function makeVault(pass) {
+  const v = { v: V, kdf: 'PBKDF2-SHA-256', iterations: ITER, salt: rand(16), wrapIv: rand(12) };
+  const [kek, dek] = await Promise.all([deriveKek(pass, v.salt, ITER), crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt'])]);
+  v.wrapped = new Uint8Array(await crypto.subtle.wrapKey('raw', dek, kek, { name: 'AES-GCM', iv: v.wrapIv, additionalData: te.encode(wrapAad(v)) }));
+  return { vault: v, key: await openVault(v, pass) };
+}
+const sealRecord = async (key, r) => ({ id: r.id, v: V, ...await encrypt(key, r, recAad(r.id)) });
+
+function passProblem(p) {
+  const chars = [...p.normalize('NFC')], low = p.toLowerCase();
+  if (chars.length < 12) return `العبارة قصيرة: ${chars.length} من 12 حرفًا على الأقل.`;
+  if (/^[\p{Nd}\s]+$/u.test(p)) return 'أرقام فقط سهلة التخمين. استخدم عدة كلمات.';
+  if (new Set(low).size < 6 || (low + low).indexOf(low, 1) < low.length) return 'العبارة مكررة وسهلة التخمين. استخدم كلمات مختلفة.';
+  let steps = 0;
+  for (let i = 1; i < chars.length; i++) if (Math.abs(chars[i].codePointAt(0) - chars[i - 1].codePointAt(0)) <= 1) steps++;
+  if (steps > chars.length * .6) return 'العبارة متسلسلة وسهلة التخمين. استخدم كلمات مختلفة.';
+  if (chars.length < 20 && /password|passw0rd|qwerty|asdfgh|iloveyou|رصيدي/.test(low)) return 'العبارة شائعة وسهلة التخمين. استخدم كلمات أخرى.';
+  return '';
+}
+
+/* ───────────── IndexedDB (نص مشفّر فقط) ───────────── */
+let dbp = null;
+const db = () => dbp ||= new Promise((ok, no) => {
+  const q = indexedDB.open('raseedi', 1);
+  q.onupgradeneeded = () => { q.result.createObjectStore('meta'); q.result.createObjectStore('records', { keyPath: 'id' }); };
+  q.onsuccess = () => { const d = q.result; d.onclose = () => { dbp = null; }; d.onversionchange = () => { d.close(); dbp = null; }; ok(d); };
+  q.onerror = () => { dbp = null; no(q.error); };
+});
+async function tx(mode, work) {
+  let t;
+  try { t = (await db()).transaction(['meta', 'records'], mode, { durability: 'strict' }); }
+  catch { dbp = null; t = (await db()).transaction(['meta', 'records'], mode); } // iOS قد يقطع الاتصال في الخلفية
+  return new Promise((ok, no) => {
+    const out = {};
+    t.oncomplete = () => ok(out);
+    t.onabort = t.onerror = () => no(t.error || new Error('stale'));
+    work(t.objectStore('meta'), t.objectStore('records'), out, t);
+  });
+}
+const readAll = () => tx('readonly', (m, r, out) => {
+  m.get('vault').onsuccess = e => { out.vault = e.target.result; };
+  r.getAll().onsuccess = e => { out.rows = e.target.result; };
+});
+
+/* ───────────── الجلسة ───────────── */
+let S = null;            // { key, salt, recs: Map, corrupt } — في الذاكرة فقط أثناء الفتح
+let chain = Promise.resolve();
+const enqueue = fn => { const p = chain.then(fn); chain = p.catch(() => {}); return p; };
+const sameBytes = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+// op كائن، أو دالة تُحسب وقت التنفيذ داخل الطابور
+function commit(s, op) {
+  return enqueue(async () => {
+    const { put = [], del = [], clear = false } = typeof op === 'function' ? op() : op;
+    const rows = await Promise.all(put.map(r => sealRecord(s.key, r)));
+    await tx('readwrite', (m, r, out, t) => {
+      m.get('vault').onsuccess = e => {
+        // تبويب آخر غيّر العبارة: لا نكتب بمفتاح قديم
+        if (!e.target.result || !sameBytes(e.target.result.salt, s.salt)) return t.abort();
+        if (clear) r.clear();
+        del.forEach(id => r.delete(id));
+        rows.forEach(row => r.put(row));
+      };
+    });
+    if (clear) { s.recs.clear(); s.corrupt = 0; }
+    del.forEach(id => s.recs.delete(id));
+    put.forEach(r => s.recs.set(r.id, r));
+  });
+}
+async function createVault(pass) {
+  const { vault, key } = await makeVault(pass);
+  const settings = { id: newId(), type: 'settings', targetSkills: [], lastBackup: '', updatedAt: Date.now() };
+  const row = await sealRecord(key, settings);
+  await tx('readwrite', (m, r) => { m.add(vault, 'vault'); r.put(row); }); // add يفشل إن وُجدت خزنة
+  return { key, salt: vault.salt, recs: new Map([[settings.id, settings]]), corrupt: 0 };
+}
+async function unlock(pass) {
+  await chain;
+  const { vault, rows } = await readAll();
+  const key = await openVault(vault, pass);
+  const recs = new Map();
+  let corrupt = 0;
+  await Promise.all(rows.map(async row => {
+    try { const r = await decrypt(key, row, recAad(row.id)); if (r.id !== row.id) throw 0; recs.set(r.id, r); }
+    catch { corrupt++; }
+  }));
+  return { key, salt: vault.salt, recs, corrupt };
+}
+function changePass(s, current, next) {
+  return enqueue(async () => {
+    const { vault: old } = await readAll();
+    await openVault(old, current); // يفشل إذا كانت العبارة الحالية خاطئة
+    const { vault, key } = await makeVault(next);
+    const rows = await Promise.all([...s.recs.values()].map(r => sealRecord(key, r)));
+    await tx('readwrite', (m, r, out, t) => {
+      m.get('vault').onsuccess = e => {
+        if (!sameBytes(e.target.result.salt, s.salt)) return t.abort();
+        m.put(vault, 'vault'); r.clear(); rows.forEach(x => r.put(x));
+      };
+    });
+    s.key = key; s.salt = vault.salt; s.corrupt = 0;
+  });
+}
+
+/* ───────────── النسخ الاحتياطي ───────────── */
+const backupText = (v, data) => JSON.stringify({
+  format: 'raseedi-backup', v: v.v,
+  kdf: { name: 'PBKDF2', hash: 'SHA-256', iterations: v.iterations, salt: b64(v.salt) },
+  wrap: { iv: b64(v.wrapIv), ct: b64(v.wrapped) }, data: { iv: b64(data.iv), ct: b64(data.ct) }
+});
+async function makeBackup(s) {
+  await chain;
+  const { vault } = await readAll();
+  if (!sameBytes(vault.salt, s.salt)) throw new Error('stale');
+  const records = [...s.recs.values()].filter(r => r.type !== 'draft');
+  return backupText(vault, await encrypt(s.key, { createdAt: Date.now(), records }, backupAad(vault)));
+}
+const str = x => { if (x == null) return ''; if (typeof x !== 'string' || x.length > MAX_TEXT) throw new Error('format'); return x; };
+const day = x => { x = str(x); if (x && !/^\d{4}-\d{2}-\d{2}$/.test(x)) throw new Error('format'); return x; };
+const strings = x => { if (!Array.isArray(x) || x.length > 500) throw new Error('format'); return x.map(str); };
+const stamp = x => { if (!Number.isFinite(x)) throw new Error('format'); return x; };
+function cleanRecord(r) {
+  if (!r || !/^[0-9a-f]{32}$/.test(r.id)) throw new Error('format');
+  const base = { id: r.id, type: r.type, updatedAt: stamp(r.updatedAt) };
+  if (r.type === 'settings') return { ...base, targetSkills: strings(r.targetSkills), lastBackup: r.lastBackup ? stamp(r.lastBackup) : '' };
+  base.createdAt = stamp(r.createdAt);
+  if (r.type === 'ach') { for (const [k] of ACH) base[k] = k === 'skills' ? strings(r.skills) : k === 'date' ? day(r.date) : str(r[k]); return base; }
+  if (r.type === 'app') { for (const [k] of APP) base[k] = k === 'appliedAt' || k === 'followUp' ? day(r[k]) : str(r[k]); if (!Object.hasOwn(STATUS, base.status)) throw new Error('format'); return base; }
+  throw new Error('format');
+}
+async function readBackup(file, pass) {
+  let v, data;
+  try {
+    if (file.size > MAX_FILE) throw 0;
+    const text = td.decode(await file.arrayBuffer()), j = JSON.parse(text);
+    if (j.format !== 'raseedi-backup') throw 0;
+    v = { v: j.v, iterations: j.kdf.iterations, salt: unb64(j.kdf.salt), wrapIv: unb64(j.wrap.iv), wrapped: unb64(j.wrap.ct) };
+    data = { iv: unb64(j.data.iv), ct: unb64(j.data.ct) };
+    if (backupText(v, data) !== text) throw 0; // أي بايت مختلف خارج النص المشفّر يُرفض أيضًا
+  } catch { throw new Error('الملف ليس نسخة صالحة من «رصيدي»، أو أنه معدّل. لم يتغير شيء.'); }
+  let key;
+  try { key = await openVault(v, pass); }
+  catch (e) { throw new Error(e.message === 'version' ? 'إصدار هذه النسخة أو إعداداتها غير مدعوم. لم يتغير شيء.' : 'عبارة مرور النسخة خاطئة، أو أن الملف معدّل. لم يتغير شيء.'); }
+  try {
+    const p = await decrypt(key, data, backupAad(v));
+    const records = p.records.map(cleanRecord);
+    if (new Set(records.map(r => r.id)).size !== records.length) throw 0;
+    return { createdAt: stamp(p.createdAt), records };
+  } catch { throw new Error('فشل التحقق من سلامة الملف: إنه معدّل أو تالف. لم يتغير شيء.'); }
+}
+
+/* ───────────── أدوات الواجهة ───────────── */
+const root = document.getElementById('root'), toastBox = document.getElementById('toast'), cover = document.getElementById('cover');
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else if (k === 'value' || k === 'checked' || k === 'disabled' || k === 'readOnly') el[k] = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  el.append(...kids.flat(9).filter(k => k != null && k !== false && k !== ''));
+  return el;
+}
+const ICON = {
+  home: 'M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-4V15h-5v5.500h-4A1.500 1.500 0 0 1 4 19z',
+  star: 'M12 3.500l2.600 5.300 5.900.850-4.250 4.150 1 5.850L12 16.900l-5.250 2.750 1-5.850L3.500 9.650l5.900-.85z',
+  case: 'M4.500 8h15A1.500 1.500 0 0 1 21 9.500v8.500a1.500 1.500 0 0 1-1.500 1.500h-15A1.500 1.500 0 0 1 3 18V9.500A1.500 1.500 0 0 1 4.500 8zM8.500 8V6A1.500 1.500 0 0 1 10 4.500h4A1.500 1.500 0 0 1 15.500 6v2M3 13h18',
+  cards: 'M5.500 9.500h13A1.500 1.500 0 0 1 20 11v8a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 19v-8a1.500 1.500 0 0 1 1.500-1.500zM6 6.500h12M8 3.500h8',
+  sliders: 'M4 7h9M18 7h2M4 17h2M11 17h9M15.500 4.500a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5zM8.500 14.500a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5z',
+  lock: 'M7 10.500h10A1.500 1.500 0 0 1 18.500 12v7a1.500 1.500 0 0 1-1.500 1.500H7A1.500 1.500 0 0 1 5.500 19v-7A1.500 1.500 0 0 1 7 10.500zM8.500 10.500V7a3.500 3.500 0 0 1 7 0v3.500',
+  plus: 'M12 5v14M5 12h14', chev: 'M15 5l-7 7 7 7', back: 'M9 5l7 7-7 7', down: 'M6 9l6 6 6-6',
+  search: 'M10.500 4.500a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM15 15l5 5',
+  warn: 'M12 4l9 16H3zM12 10v4.500M12 17.300v.1', check: 'M5 12.500l4.500 4.500L19 7.500',
+  bolt: 'M13 3L5 13.500h6L10.500 21 19 10h-6.500z', copy: 'M9.500 8.500h9A1.500 1.500 0 0 1 20 10v9a1.500 1.500 0 0 1-1.500 1.500h-9A1.500 1.500 0 0 1 8 19v-9a1.500 1.500 0 0 1 1.500-1.500zM15.500 5V5A1.500 1.500 0 0 0 14 3.500H5.500A1.500 1.500 0 0 0 4 5v9a1.500 1.500 0 0 0 1.500 1.500',
+  share: 'M12 15V3.500M8 7l4-3.500L16 7M7 11H5.500v9.500h13V11H17', load: 'M12 3.500V15M8 11.500l4 3.500 4-3.500M5 15v5.500h14V15',
+  trash: 'M4.500 7h15M9.500 7V4h5v3M6.500 7l.8 13.500h9.400L17.500 7M10 11v6M14 11v6', pen: 'M4.500 19.500l1-4.500L16 4.500l3.500 3.500L9 18.500z',
+  key: 'M8 11.500a4.500 4.500 0 1 1 0 9 4.500 4.500 0 0 1 0-9zM11.200 12.800L20 4M16 8l3 3', eye: 'M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12zM12 9.300a2.700 2.700 0 1 1 0 5.400 2.700 2.700 0 0 1 0-5.400z',
+  shuffle: 'M4 7h3.500l9 10H20M4 17h3.500l2.500-2.800M14 9.800L16.500 7H20M17.500 4.500L20 7l-2.500 2.500M17.500 14.500L20 17l-2.500 2.500',
+  bell: 'M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15zM10 20.500h4', target: 'M12 3.500a8.500 8.500 0 1 1 0 17 8.500 8.500 0 0 1 0-17zM12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8z', refresh: 'M19.500 12a7.500 7.500 0 1 1-2.200-5.300L19.500 9M19.500 4.500V9H15',
+  mark: 'M7 8.500h10M5.500 12h13A1.500 1.500 0 0 1 20 13.500v5a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 18.500v-5A1.500 1.500 0 0 1 5.500 12zM9 5h6M9 16l2 2 4-4'
+};
+const NS = 'http://www.w3.org/2000/svg';
+function icon(name, cls) {
+  const s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); if (cls) s.setAttribute('class', cls);
+  p.setAttribute('d', ICON[name]); s.append(p);
+  return s;
+}
+const T = (tag, cls, text) => h(tag, { class: cls, text, dir: 'auto' });
+const plural = (n, one, two, few, many) => n === 1 ? one : n === 2 ? two : n >= 3 && n % 100 >= 3 && n % 100 <= 10 ? `${n} ${few}` : `${n} ${many}`;
+const nAch = n => n === 0 ? 'لا إنجازات' : plural(n, 'إنجاز واحد', 'إنجازان', 'إنجازات', 'إنجازًا');
+const nApp = n => n === 0 ? 'لا تقديمات' : plural(n, 'تقديم واحد', 'تقديمان', 'تقديمات', 'تقديمًا');
+const isoDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dfmt = new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });
+const showDay = s => { if (!s) return ''; const [y, m, d] = s.split('-').map(Number); return dfmt.format(new Date(y, m - 1, d)); };
+const norm = s => s.normalize('NFKC').toLowerCase().replace(/[\u064B-\u0652\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/\s+/g, ' ').trim();
+const splitSkills = s => { const seen = new Set(); return s.split(/[,،;؛\n]/).map(x => x.trim()).filter(x => x && !seen.has(norm(x)) && seen.add(norm(x))); };
+const safeUrl = s => { try { const u = new URL(s.trim()); return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : null; } catch { return null; } };
+let toastTimer;
+function toast(text) { clearTimeout(toastTimer); toastBox.replaceChildren(h('div', { text })); toastTimer = setTimeout(() => toastBox.replaceChildren(), 2600); }
+// كل خطأ يظهر كرسالة عامة، ولا يُكتب شيء في console
+const act = fn => async (...a) => { try { await fn(...a); } catch (e) { if (e?.message === 'stale') { S && lock(); toast('تغيّرت الخزنة في نافذة أخرى. افتح القفل من جديد.'); } else if (S) toast('تعذّر الحفظ. حاول مرة أخرى.'); } };
+
+/* البيانات من الذاكرة */
+const ofType = t => S ? [...S.recs.values()].filter(r => r.type === t) : [];
+const settings = () => ofType('settings')[0] || { id: newId(), type: 'settings', targetSkills: [], lastBackup: '', updatedAt: 0 };
+const draftRec = () => ofType('draft')[0];
+const achs = () => ofType('ach').sort((a, b) => (b.date || isoDay(new Date(b.createdAt))).localeCompare(a.date || isoDay(new Date(a.createdAt))) || b.createdAt - a.createdAt);
+const apps = () => ofType('app').sort((a, b) => (b.appliedAt || isoDay(new Date(b.createdAt))).localeCompare(a.appliedAt || isoDay(new Date(a.createdAt))) || b.createdAt - a.createdAt);
+const achTitle = a => a.title || (a.situation || a.action || a.result || 'إنجاز بلا عنوان').split('\n')[0].slice(0, 90);
+const missing = a => ACH.filter(([k]) => k === 'skills' ? !a.skills.length : !a[k].trim()).map(([, l]) => l);
+const dueState = a => !a.followUp || a.status === 'rejected' || a.followUp > isoDay() ? '' : a.followUp < isoDay() ? 'late' : 'today';
+function skillCounts(withTargets) {
+  const m = new Map();
+  const add = (s, n) => { const k = norm(s), e = m.get(k); e ? e.n += n : m.set(k, { name: s, n }); };
+  if (withTargets) settings().targetSkills.forEach(s => add(s, 0));
+  ofType('ach').forEach(a => a.skills.forEach(s => add(s, 1)));
+  return [...m.values()];
+}
+
+/* ───────────── الأوراق والحوارات ───────────── */
+let layers = [];
+function syncLayers() {
+  const app = root.querySelector('.app');
+  if (app) { app.classList.toggle('back', layers.some(l => l.sheet)); app.inert = layers.length > 0; }
+  layers.forEach((l, i) => { l.el.inert = i < layers.length - 1; });
+}
+function pushLayer(el, extra) {
+  const from = document.activeElement, layer = { el, ...extra };
+  layer.close = () => {
+    if (!layers.includes(layer)) return;
+    layers = layers.filter(l => l !== layer);
+    el.classList.add('out'); el.inert = true; syncLayers();
+    setTimeout(() => el.remove(), 320);
+    if (from?.isConnected) from.focus({ preventScroll: true });
+  };
+  layers.push(layer); root.append(el); syncLayers();
+  el.querySelector('h2')?.focus({ preventScroll: true });
+  return layer;
+}
+function openSheet({ title, body, done, cancel = 'إغلاق', guard }) {
+  let layer;
+  const tryClose = async () => { if (!guard || await guard()) layer.close(); };
+  const head = h('div', { class: 's-head' },
+    h('button', { type: 'button', class: 'cancel', text: cancel, onclick: tryClose }),
+    h('h2', { text: title, tabindex: -1 }),
+    done ? h('button', { type: 'button', class: 'done', text: done.label, onclick: done.fn }) : h('span'));
+  const sheet = h('section', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, head, h('div', { class: 's-body' }, body));
+  const el = h('div', { class: 'layer' }, h('div', { class: 'scrim', onclick: tryClose }), sheet);
+  let y0 = null, t0 = 0, dy = 0;
+  head.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; y0 = e.clientY; t0 = e.timeStamp; dy = 0; head.setPointerCapture(e.pointerId); sheet.classList.add('drag'); });
+  head.addEventListener('pointermove', e => { if (y0 === null) return; dy = e.clientY - y0; if (dy < 0) dy /= 6; sheet.style.transform = `translateY(${dy}px)`; });
+  const end = e => { if (y0 === null) return; y0 = null; sheet.classList.remove('drag'); sheet.style.transform = ''; if (e.type === 'pointerup' && (dy > 140 || dy > 30 && dy / (e.timeStamp - t0) > .6)) tryClose(); };
+  head.addEventListener('pointerup', end); head.addEventListener('pointercancel', end);
+  layer = pushLayer(el, { sheet: true, tryClose });
+  el.querySelectorAll('textarea').forEach(grow);
+  return layer;
+}
+function ask({ title, msg, options, cancel = 'إلغاء' }) {
+  return new Promise(resolve => {
+    let layer;
+    const pick = v => { layer.close(); resolve(v); };
+    const el = h('div', { class: 'layer' },
+      h('div', { class: 'scrim', onclick: () => pick(null) }),
+      h('section', { class: 'action', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': title },
+        h('h2', { text: title, tabindex: -1 }), msg && h('p', { text: msg }),
+        h('div', { class: 'stack' }, options.map(o => h('button', { type: 'button', class: 'btn ' + (o.kind || 'soft'), text: o.label, onclick: () => pick(o.value) })),
+          cancel && h('button', { type: 'button', class: 'btn quiet', text: cancel, onclick: () => pick(null) }))));
+    layer = pushLayer(el, { tryClose: () => pick(null) });
+  });
+}
+const confirmDelete = (title, msg, label = 'حذف') => ask({ title, msg, options: [{ label, value: true, kind: 'danger' }] });
+
+/* ───────────── الحقول ───────────── */
+let fid = 0;
+const bidi = el => { if (!el.dataset.fixed) el.dir = el.value ? 'auto' : 'rtl'; };
+const grow = el => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; };
+function field(label, { type = 'text', value = '', placeholder, hint, options, ltr } = {}) {
+  const id = 'f' + ++fid;
+  let input;
+  if (type === 'select') input = h('select', { id }, options.map(([v, l]) => h('option', { value: v, text: l })));
+  else input = h(type === 'area' ? 'textarea' : 'input', { id, type: type === 'area' ? null : type, rows: type === 'area' ? 3 : null, placeholder, maxlength: MAX_TEXT, autocomplete: 'off', spellcheck: 'false', autocapitalize: type === 'url' ? 'none' : null });
+  input.value = value;
+  if (ltr) { input.dir = 'ltr'; input.dataset.fixed = '1'; } else if (type === 'text' || type === 'area') { bidi(input); input.addEventListener('input', () => bidi(input)); }
+  if (type === 'area') input.addEventListener('input', () => grow(input));
+  const el = h('div', { class: 'field' }, h('label', { for: id, text: label }), type === 'select' ? h('div', { class: 'sel' }, input, icon('down')) : input, hint && h('div', { class: 'hint', text: hint }));
+  return { el, input, get value() { return input.value.trim(); } };
+}
+function passField(label) {
+  const id = 'f' + ++fid;
+  const input = h('input', { id, type: 'password', dir: 'auto', autocomplete: 'off', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', maxlength: 512 });
+  const eye = h('button', { type: 'button', 'aria-label': 'إظهار العبارة', 'aria-pressed': 'false', onclick: () => { const on = input.type === 'password'; input.type = on ? 'text' : 'password'; eye.setAttribute('aria-pressed', on); eye.setAttribute('aria-label', on ? 'إخفاء العبارة' : 'إظهار العبارة'); } }, icon('eye'));
+  return { input, el: h('div', { class: 'field' }, h('label', { for: id, text: label }), h('div', { class: 'pass' }, input, eye)), take() { const v = input.value; input.value = ''; input.type = 'password'; return v; } };
+}
+const note = (text, cls = '') => h('div', { class: 'note ' + cls }, icon('warn'), h('span', { text }));
+const errBox = () => h('div', { class: 'err', role: 'alert' });
+const busy = async (btn, label, fn) => { const old = btn.textContent; btn.disabled = true; btn.textContent = label; try { return await fn(); } finally { btn.disabled = false; btn.textContent = old; } };
+
+/* ───────────── القفل ───────────── */
+let last = Date.now(), hiddenAt = null;
+const expired = () => { const n = Date.now(), idle = n - last, away = hiddenAt === null ? 0 : n - hiddenAt; return idle >= IDLE_MS || idle < -2000 || away >= HIDDEN_MS || away < -2000; };
+function lock() {
+  flushDraft();
+  S = null; form = null; layers = []; ui = freshUi();
+  clearTimeout(toastTimer); toastBox.replaceChildren();
+  root.querySelectorAll('input, textarea').forEach(i => { i.value = ''; });
+  root.replaceChildren();
+  showGate();
+}
+function activity() { if (S && expired()) lock(); else last = Date.now(); }
+['pointerdown', 'pointermove', 'keydown', 'input', 'wheel', 'touchmove'].forEach(t => window.addEventListener(t, activity, { capture: true, passive: true }));
+setInterval(() => { if (S && expired()) lock(); }, 1000);
+
+const hide = () => document.documentElement.classList.add('covered');
+function onHide() { hide(); hiddenAt ??= Date.now(); flushDraft(); document.activeElement?.blur?.(); }
+function onShow() {
+  if (document.hidden) return;
+  if (S && expired()) lock(); // التحقق من الوقت قبل إظهار أي شيء
+  hiddenAt = null;
+  document.documentElement.classList.remove('covered');
+}
+document.addEventListener('visibilitychange', () => document.hidden ? onHide() : onShow());
+window.addEventListener('pagehide', onHide);
+document.addEventListener('freeze', onHide);
+window.addEventListener('pageshow', onShow);
+window.addEventListener('blur', hide);
+window.addEventListener('focus', onShow);
+cover.addEventListener('click', onShow);
+
+async function showGate() {
+  root.replaceChildren();
+  let vault, rows;
+  try { ({ vault, rows } = await readAll()); }
+  catch { root.replaceChildren(gate('تعذّر فتح التخزين على هذا الجهاز.', [h('button', { class: 'btn', type: 'submit', text: 'إعادة المحاولة' })], showGate)); return; }
+  if (S) return;
+  if (vault) gateUnlock();
+  else if (rows.length) root.replaceChildren(gate('بيانات الخزنة ناقصة ولا يمكن فتحها. أعد تثبيت التطبيق ثم استورد نسختك الاحتياطية.', [], () => {}));
+  else gateCreate();
+}
+const gate = (lead, body, submit) => h('main', { class: 'gate' }, h('form', { onsubmit: e => { e.preventDefault(); submit(e); } },
+  h('div', { class: 'mark' }, icon('mark')), h('h1', { text: 'رصيدي' }), h('p', { class: 'lead', text: lead }), body));
+function enter(s) {
+  S = s; last = Date.now();
+  renderApp();
+  if (s.corrupt) toast(`تعذّر التحقق من ${s.corrupt} من السجلات، ولم تُعرض.`);
+  offerDraft();
+}
+function gateUnlock() {
+  const p = passField('عبارة المرور'), err = errBox(), btn = h('button', { class: 'btn', type: 'submit', text: 'فتح القفل' });
+  const el = gate('مقفل ومشفّر على هذا الجهاز', [h('div', { class: 'group' }, p.el), err, btn], () => busy(btn, 'جارٍ الفتح…', async () => {
+    const pass = p.take(); err.textContent = '';
+    if (!pass) { err.textContent = 'اكتب عبارة المرور.'; return; }
+    try { enter(await unlock(pass)); }
+    catch (e) {
+      err.textContent = e.message === 'version' ? 'إصدار صيغة الخزنة غير مدعوم.' : 'عبارة المرور غير صحيحة.';
+      const g = p.el.parentElement; g.classList.remove('shake'); void g.offsetWidth; g.classList.add('shake'); p.input.focus();
+    }
+  }));
+  root.replaceChildren(el);
+}
+function gateCreate() {
+  const a = passField('عبارة المرور الجديدة'), b = passField('أعد كتابتها'), err = errBox();
+  const ok = h('input', { type: 'checkbox' }), btn = h('button', { class: 'btn', type: 'submit', text: 'إنشاء الخزنة' });
+  const el = gate('أنشئ عبارة مرور لخزنتك المشفّرة', [
+    navigator.standalone === false && note('أضف التطبيق إلى الشاشة الرئيسية أولًا، ثم أنشئ العبارة من داخله. بيانات Safari لا تنتقل إليه.'),
+    h('div', { class: 'group' }, a.el, b.el),
+    h('p', { class: 'small muted', text: '12 حرفًا على الأقل. الأفضل خمس كلمات عشوائية لا رابط بينها.' }),
+    note('إذا نسيت العبارة فقدت بياناتك نهائيًا. لا يمكن لأحد استعادتها.', 'red'),
+    h('label', { class: 'check' }, ok, h('span', { text: 'أفهم أن نسيان العبارة يعني فقدان البيانات نهائيًا.' })),
+    err, btn], () => busy(btn, 'جارٍ الإنشاء…', async () => {
+    const bad = passProblem(a.input.value) || (a.input.value !== b.input.value ? 'العبارتان غير متطابقتين.' : !ok.checked ? 'أكّد أنك تفهم أثر نسيان العبارة.' : '');
+    err.textContent = bad;
+    if (bad) return;
+    b.take();
+    try { const s = await createVault(a.take()); navigator.storage?.persist?.().catch(() => {}); enter(s); }
+    catch { err.textContent = 'تعذّر إنشاء الخزنة على هذا الجهاز. حاول مرة أخرى.'; }
+  }));
+  root.replaceChildren(el);
+}
+
+/* ───────────── الهيكل ───────────── */
+const TABS = [['home', 'الرئيسية', 'home'], ['ach', 'الإنجازات', 'star'], ['app', 'التقديمات', 'case'], ['review', 'المراجعة', 'cards'], ['set', 'الإعدادات', 'sliders']];
+const freshUi = () => ({ tab: 'home', q: '', skill: '', status: '', order: null, i: 0 });
+let ui = freshUi(), form = null;
+function renderApp() {
+  root.replaceChildren(h('div', { class: 'app' }, h('nav', { class: 'tabs', 'aria-label': 'التنقل' }, h('div', { class: 'pill' }),
+    TABS.map(([id, label, ic]) => h('button', { type: 'button', 'data-tab': id, onclick: () => go(id) }, icon(ic), h('span', { text: label }))))));
+  layers = [];
+  render(true);
+}
+function go(tab) {
+  const sc = root.querySelector('.screen');
+  if (tab === ui.tab) return sc.scrollTo({ top: 0, behavior: 'smooth' });
+  ui.tab = tab; render(true);
+}
+function render(fresh) {
+  if (!S) return;
+  const app = root.querySelector('.app'), old = app.querySelector('.screen'), top = fresh ? 0 : old?.scrollTop || 0;
+  const idx = TABS.findIndex(t => t[0] === ui.tab);
+  app.querySelector('.pill').style.transform = `translateX(${-100 * idx}%)`;
+  app.querySelectorAll('.tabs button').forEach(b => b.dataset.tab === ui.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  const { body, actions = [], cls = '' } = VIEWS[ui.tab](), title = TABS[idx][1];
+  const bar = h('header', { class: 'bar' }, h('div', { class: 'bar-title', 'aria-hidden': 'true', text: title }), actions,
+    h('button', { type: 'button', 'aria-label': 'قفل الآن', onclick: lock }, icon('lock')));
+  const sc = h('main', { class: `screen ${cls} ${fresh ? 'enter' : ''}`, onscroll: () => bar.classList.toggle('stuck', sc.scrollTop > 34) }, h('h1', { class: 'large', text: title }), body);
+  old?.remove(); app.querySelector('.bar')?.remove();
+  app.prepend(sc, bar);
+  sc.scrollTop = top;
+}
+const barBtn = (ic, label, fn) => h('button', { type: 'button', 'aria-label': label, onclick: fn }, icon(ic));
+const sec = t => h('h2', { class: 'sec', text: t });
+const empty = (ic, title, msg, btn) => h('div', { class: 'empty' }, icon(ic), h('h2', { text: title }), h('p', { class: 'muted', text: msg }), btn);
+
+function achRow(a) {
+  const inc = missing(a).length > 0;
+  return h('button', { type: 'button', class: 'row', onclick: () => achDetail(a.id) },
+    h('div', { class: 'main' }, T('div', 't', achTitle(a)), (a.org || a.date) && T('div', 's', [a.org, showDay(a.date)].filter(Boolean).join(' · ')),
+      (inc || a.skills.length > 0) && h('div', { class: 'tags' }, inc && h('span', { class: 'tag amber', text: 'غير مكتمل' }), a.skills.slice(0, 4).map(s => T('span', 'tag', s)), a.skills.length > 4 && h('span', { class: 'tag', text: `+${a.skills.length - 4}` }))),
+    icon('chev', 'chev'));
+}
+const statusTag = s => h('span', { class: 'tag ' + STATUS[s][1], text: STATUS[s][0] });
+function appRow(a) {
+  const d = dueState(a);
+  return h('button', { type: 'button', class: 'row', onclick: () => appDetail(a.id) },
+    h('div', { class: 'main' }, T('div', 't', a.company), a.role && T('div', 's', a.role),
+      h('div', { class: 'tags' }, statusTag(a.status), a.followUp && a.status !== 'rejected' && h('span', { class: 'tag ' + (d === 'late' ? 'red' : d ? 'amber' : '') }, icon(d === 'late' ? 'warn' : 'bell'),
+        d === 'late' ? `متابعة متأخرة: ${showDay(a.followUp)}` : d ? 'المتابعة اليوم' : `متابعة ${showDay(a.followUp)}`))),
+    icon('chev', 'chev'));
+}
+
+/* ───────────── الشاشات ───────────── */
+const VIEWS = {
+  home() {
+    const A = achs(), P = apps(), sent = P.filter(a => a.status !== 'interested');
+    const replies = sent.filter(a => ['interview', 'offer', 'rejected'].includes(a.status)).length;
+    const due = P.filter(dueState).sort((a, b) => a.followUp.localeCompare(b.followUp));
+    const weak = skillCounts(true).filter(s => s.n < 2).sort((a, b) => a.n - b.n);
+    return { body: [
+      h('section', { class: 'balance', 'aria-label': 'ملخص الرصيد' },
+        h('div', { class: 'top' }, h('span', { class: 'big num', id: 'k-ach', text: A.length }), h('span', { class: 'unit', text: A.length >= 3 && A.length <= 10 ? 'إنجازات في رصيدك' : A.length > 10 ? 'إنجازًا في رصيدك' : 'إنجاز في رصيدك' })),
+        h('dl', null, h('div', null, h('dt', { text: 'التقديمات' }), h('dd', { class: 'num', id: 'k-app', text: P.length })),
+          h('div', null, h('dt', { text: 'نسبة الردود' }), h('dd', { class: 'num', id: 'k-rate', text: sent.length ? Math.round(100 * replies / sent.length) + '%' : '—' })))),
+      h('div', { class: 'pair' },
+        h('button', { type: 'button', class: 'btn', onclick: () => quickForm() }, icon('bolt'), 'إنجاز سريع'),
+        h('button', { type: 'button', class: 'btn soft', onclick: () => appForm() }, icon('plus'), 'تقديم جديد')),
+      sec('المتابعات المستحقة'),
+      h('div', { class: 'group', id: 'due' }, due.length ? due.map(appRow) : h('div', { class: 'row muted', text: 'لا متابعات مستحقة اليوم.' })),
+      sec('مهارات تحتاج إنجازات'),
+      h('div', { class: 'group', id: 'weak' }, weak.length ? weak.map(s => h('button', { type: 'button', class: 'row', onclick: () => { if (s.n) { ui.skill = norm(s.name); ui.q = ''; go('ach'); } else quickForm(); } },
+        h('div', { class: 'main' }, T('div', 't', s.name)), h('span', { class: 'val small', text: s.n ? 'إنجاز واحد' : 'بلا إنجازات' }), icon('chev', 'chev')))
+        : h('div', { class: 'row muted', text: skillCounts(true).length ? 'كل مهاراتك لها إنجازان على الأقل.' : 'أضف مهارات لإنجازاتك، أو حدد مهاراتك المستهدفة من الإعدادات.' })),
+      h('p', { class: 'foot', text: 'المهارات التي لها أقل من إنجازين.' })
+    ] };
+  },
+  ach() {
+    const all = achs(), skills = skillCounts(false).sort((a, b) => b.n - a.n);
+    if (ui.skill && !skills.some(s => norm(s.name) === ui.skill)) ui.skill = '';
+    const list = h('div', { id: 'list' });
+    const fill = () => {
+      const q = norm(ui.q), hit = all.filter(a => (!ui.skill || a.skills.some(s => norm(s) === ui.skill)) && (!q || norm(ACH.map(([k]) => k === 'skills' ? a.skills.join(' ') : a[k]).join(' ')).includes(q)));
+      list.replaceChildren(hit.length ? h('div', { class: 'group' }, hit.map(achRow)) : empty('search', 'لا نتائج', 'جرّب كلمة أخرى أو أزل فلتر المهارة.'));
+    };
+    const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'فلترة بالمهارة' }, [{ name: 'الكل', k: '' }, ...skills.map(s => ({ name: s.name, k: norm(s.name) }))].map(s =>
+      h('button', { type: 'button', class: 'chip', dir: 'auto', 'aria-pressed': String(ui.skill === s.k), text: s.name, onclick: e => { ui.skill = s.k; chips.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', String(c === e.currentTarget))); fill(); } })));
+    const search = h('input', { type: 'search', 'aria-label': 'بحث في الإنجازات', placeholder: 'بحث', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search', oninput: e => { ui.q = e.target.value; fill(); } });
+    search.value = ui.q;
+    fill();
+    return { actions: [barBtn('plus', 'إضافة إنجاز', () => quickForm())], body: all.length ? [h('div', { class: 'search' }, icon('search'), search), chips, list]
+      : empty('star', 'ابدأ رصيدك', 'ثلاثة حقول تكفي: المشكلة، وما فعلته، والنتيجة.', h('button', { type: 'button', class: 'btn', text: 'إضافة أول إنجاز', onclick: () => quickForm() })) };
+  },
+  app() {
+    const all = apps(), list = h('div', { id: 'list' });
+    const fill = () => { const hit = all.filter(a => !ui.status || a.status === ui.status); list.replaceChildren(hit.length ? h('div', { class: 'group' }, hit.map(appRow)) : empty('case', 'لا تقديمات بهذه الحالة', 'اختر حالة أخرى من الأعلى.')); };
+    const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'فلترة بالحالة' }, [['', 'الكل'], ...Object.entries(STATUS).map(([k, v]) => [k, v[0]])].map(([k, l]) =>
+      h('button', { type: 'button', class: 'chip', 'aria-pressed': String(ui.status === k), text: l, onclick: e => { ui.status = k; chips.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', String(c === e.currentTarget))); fill(); } })));
+    fill();
+    return { actions: [barBtn('plus', 'إضافة تقديم', () => appForm())], body: all.length ? [chips, list]
+      : empty('case', 'لا تقديمات بعد', 'سجّل الوظائف التي تهمك وموعد متابعة كل منها.', h('button', { type: 'button', class: 'btn', text: 'إضافة أول تقديم', onclick: () => appForm() })) };
+  },
+  review() {
+    const all = achs(), ids = new Set(all.map(a => a.id));
+    if (!all.length) return { body: empty('cards', 'لا بطاقات بعد', 'كل إنجاز تضيفه يصبح بطاقة تراجعها قبل المقابلة.', h('button', { type: 'button', class: 'btn', text: 'إضافة إنجاز', onclick: () => quickForm() })) };
+    ui.order = (ui.order || []).filter(id => ids.has(id)); all.forEach(a => { if (!ui.order.includes(a.id)) ui.order.push(a.id); });
+    ui.i = Math.min(ui.i, ui.order.length - 1);
+    const deck = h('div', { class: 'deck' }), count = h('button', { type: 'button', class: 'btn soft num', onclick: () => flip() });
+    let flip = () => {};
+    const show = dir => {
+      const a = S.recs.get(ui.order[ui.i]), many = ui.order.length;
+      const front = h('div', { class: 'face front' }, T('div', 'meta', [a.org, showDay(a.date)].filter(Boolean).join(' · ')), T('h2', '', achTitle(a)), h('div', { class: 'meta', text: `${ui.i + 1} من ${many}` }));
+      const star = [['الموقف', a.situation], ['المهمة', a.task], ['ما فعلته', a.action], ['النتيجة', a.result], ['الرقم أو الأثر', a.impact]].filter(x => x[1]);
+      const rear = h('div', { class: 'face rear', inert: true }, star.length ? star.map(([t, v]) => [h('h3', { text: t }), T('p', 'wrap', v)]) : h('p', { class: 'muted', text: 'لم تكتب قصة هذا الإنجاز بعد.' }));
+      const card = h('div', { class: 'flip' }, front, rear), thr = h('div', { class: 'throw' }, card);
+      let on = false;
+      flip = () => { on = !on; card.classList.toggle('on', on); front.inert = on; rear.inert = !on; count.textContent = on ? 'إخفاء القصة' : 'إظهار القصة'; };
+      count.textContent = 'إظهار القصة';
+      let x0 = null, dx = 0, moved = false;
+      thr.addEventListener('pointerdown', e => { x0 = e.clientX; dx = 0; moved = false; });
+      thr.addEventListener('pointermove', e => {
+        if (x0 === null) return; dx = e.clientX - x0;
+        if (!moved && Math.abs(dx) > 8) { moved = true; thr.setPointerCapture(e.pointerId); thr.classList.add('drag'); }
+        if (moved) thr.style.transform = `translateX(${many > 1 ? dx : dx / 5}px) rotate(${dx / 28}deg)`;
+      });
+      const end = e => { if (x0 === null) return; x0 = null; thr.classList.remove('drag'); if (e.type === 'pointerup' && many > 1 && Math.abs(dx) > 80) step(dx > 0 ? 1 : -1); else thr.style.transform = ''; };
+      thr.addEventListener('pointerup', end); thr.addEventListener('pointercancel', end);
+      card.addEventListener('click', () => { if (!moved) flip(); });
+      const prev = deck.querySelector('.throw:not(.gone)');
+      if (prev && dir) { prev.classList.add('gone'); prev.inert = true; prev.style.transform = `translateX(${dir * 130}%) rotate(${dir * 14}deg)`; prev.style.opacity = '0'; setTimeout(() => prev.remove(), 380); } else prev?.remove();
+      deck.querySelectorAll('.ghost').forEach(g => g.remove());
+      deck.prepend(...[many > 2 && h('div', { class: 'ghost b' }), many > 1 && h('div', { class: 'ghost a' }), thr].filter(Boolean));
+    };
+    const step = d => { const n = ui.order.length; if (n < 2) return; ui.i = (ui.i + d + n) % n; show(d); };
+    show(0);
+    const shuffle = () => { for (let i = ui.order.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [ui.order[i], ui.order[j]] = [ui.order[j], ui.order[i]]; } ui.i = 0; show(1); toast('خُلطت البطاقات'); };
+    return { cls: 'review', actions: [ui.order.length > 1 && barBtn('shuffle', 'خلط البطاقات', shuffle)].filter(Boolean), body: [deck, h('div', { class: 'nav3' },
+      h('button', { type: 'button', class: 'round', 'aria-label': 'البطاقة السابقة', disabled: ui.order.length < 2, onclick: () => step(-1) }, icon('back')), count,
+      h('button', { type: 'button', class: 'round', 'aria-label': 'البطاقة التالية', disabled: ui.order.length < 2, onclick: () => step(1) }, icon('chev')))] };
+  },
+  set() {
+    const st = settings(), file = h('input', { type: 'file', accept: '.json,application/json', onchange: () => { const f = file.files[0]; file.value = ''; if (f && S) importSheet(f); } });
+    const r = (ic, t, fn, val, cls = '') => h('button', { type: 'button', class: 'row ' + cls, onclick: fn }, icon(ic), h('div', { class: 'main', text: t }), val && h('span', { class: 'val small', text: val }), fn !== lock && icon('chev', 'chev'));
+    const upd = waiting && r('refresh', 'تحديث التطبيق', () => { flushDraft(); chain.then(() => { updating = true; waiting.postMessage('update'); }); }, 'متوفر');
+    return { body: [
+      h('div', { class: 'group' }, r('lock', 'قفل الآن', lock), r('key', 'تغيير عبارة المرور', passSheet)),
+      h('p', { class: 'foot', text: 'يقفل تلقائيًا بعد دقيقتين دون استخدام، أو 30 ثانية في الخلفية.' }),
+      sec('النسخ الاحتياطي'),
+      h('div', { class: 'group' }, h('div', { class: 'row' }, h('div', { class: 'main', text: 'آخر نسخة' }), h('span', { class: 'val', id: 'last-backup', text: st.lastBackup ? showDay(isoDay(new Date(st.lastBackup))) : 'لا توجد' })),
+        r('share', 'إنشاء نسخة مشفّرة', act(exportSheet)), r('load', 'استيراد نسخة', () => file.click())), file,
+      h('p', { class: 'foot', text: 'البيانات على هذا الجهاز فقط. حذف التطبيق يحذفها، والنسخة الاحتياطية هي الطريق الوحيد لاستعادتها.' }),
+      sec('المهارات المستهدفة'),
+      h('div', { class: 'group' }, r('target', 'تعديل القائمة', skillsSheet, st.targetSkills.length ? String(st.targetSkills.length) : 'فارغة')),
+      h('p', { class: 'foot', text: 'تظهر في الرئيسية حتى يصبح لكل مهارة إنجازان.' }),
+      upd && [sec('التحديث'), h('div', { class: 'group' }, upd)]
+    ].flat() };
+  }
+};
+
+/* ───────────── التفاصيل ───────────── */
+const kv = (rows) => h('dl', { class: 'group' }, rows.map(([k, v]) => h('div', { class: 'kv' }, h('dt', { text: k }), v instanceof Node ? h('dd', null, v) : T('dd', 'wrap', v))));
+function achDetail(id) {
+  const a = S.recs.get(id), miss = missing(a);
+  const l = openSheet({ title: 'الإنجاز', done: { label: 'تعديل', fn: () => { l.close(); achForm(a); } }, body: [
+    T('h2', 'wrap', achTitle(a)),
+    miss.length > 0 && note(`غير مكتمل. ينقصه: ${miss.join('، ')}.`),
+    kv(ACH.filter(([k]) => k !== 'title' && (k === 'skills' ? a.skills.length : a[k])).map(([k, t]) => [t, k === 'skills' ? h('div', { class: 'tags' }, a.skills.map(s => T('span', 'tag tint', s))) : k === 'date' ? showDay(a.date) : a[k]])),
+    h('div', { class: 'stack' }, h('button', { type: 'button', class: 'btn soft', onclick: () => promptSheet(a) }, icon('copy'), 'انسخ برومبت السيرة'),
+      h('button', { type: 'button', class: 'btn danger', onclick: act(async () => { if (await confirmDelete('حذف هذا الإنجاز؟', 'لا يمكن التراجع عن الحذف.')) { await commit(S, { del: [id] }); l.close(); render(); toast('حُذف الإنجاز'); } }) }, icon('trash'), 'حذف الإنجاز'))] });
+}
+function appDetail(id) {
+  const a = S.recs.get(id), url = safeUrl(a.url), d = dueState(a);
+  const l = openSheet({ title: 'التقديم', done: { label: 'تعديل', fn: () => { l.close(); appForm(a); } }, body: [
+    h('div', null, T('h2', 'wrap', a.company), a.role && T('p', 'muted wrap', a.role)),
+    d === 'late' && note(`المتابعة متأخرة منذ ${showDay(a.followUp)}.`, 'red'), d === 'today' && note('موعد المتابعة اليوم.'),
+    kv([['الحالة', statusTag(a.status)], a.appliedAt && ['تاريخ التقديم', showDay(a.appliedAt)], a.followUp && ['موعد المتابعة', showDay(a.followUp)],
+      url && ['الرابط', h('a', { href: url, target: '_blank', rel: 'noopener noreferrer', dir: 'ltr', text: a.url })], a.notes && ['ملاحظات', a.notes]].filter(Boolean)),
+    h('button', { type: 'button', class: 'btn danger', onclick: act(async () => { if (await confirmDelete('حذف هذا التقديم؟', 'لا يمكن التراجع عن الحذف.')) { await commit(S, { del: [id] }); l.close(); render(); toast('حُذف التقديم'); } }) }, icon('trash'), 'حذف التقديم')] });
+}
+function cvPrompt(a) {
+  const lines = ACH.filter(([k]) => !['cvAr', 'cvEn'].includes(k) && (k === 'skills' ? a.skills.length : a[k])).map(([k, l]) => `${l}: ${k === 'skills' ? a.skills.join('، ') : a[k]}`);
+  return `اكتب لي جملة واحدة للسيرة الذاتية عن الإنجاز التالي، مرة بالعربية ومرة بالإنجليزية.
+
+الشروط:
+- ابدأ كل جملة بفعل قوي، واجعلها سطرًا أو سطرين.
+- اعتمد على التفاصيل أدناه فقط. لا تخترع أرقامًا أو نسبًا أو أسماء أو نتائج.
+- إذا نقص رقم مهم، فاكتب الجملة بدونه، ثم اسألني عنه بعد الجملتين.
+- اجعل الجملة الإنجليزية طبيعية لا ترجمة حرفية.
+
+تفاصيل الإنجاز:
+${lines.join('\n')}
+
+الصيغة المطلوبة:
+العربية: …
+English: …`;
+}
+function promptSheet(a) {
+  const area = h('textarea', { class: 'preview', dir: 'rtl', readOnly: true, 'aria-label': 'نص البرومبت' });
+  area.value = cvPrompt(a);
+  const l = openSheet({ title: 'برومبت السيرة', body: [
+    note('عند النسخ يخرج هذا النص من التطبيق بدون تشفير. قد تقرؤه تطبيقات أخرى أو ينتقل إلى أجهزتك عبر الحافظة. راجعه أولًا.'), area,
+    h('button', { type: 'button', class: 'btn', onclick: async () => {
+      try { await navigator.clipboard.writeText(area.value); l.close(); toast('نُسخ. ألصقه في Claude.'); }
+      catch { area.focus(); area.select(); toast('تعذّر النسخ التلقائي. النص محدد، انسخه يدويًا.'); }
+    } }, icon('copy'), 'نسخ بدون تشفير')] });
+}
+
+/* ───────────── النماذج والمسودات ───────────── */
+function formValues(f) { return Object.fromEntries(Object.entries(f.fields).map(([k, x]) => [k, x.value])); }
+const draftIds = s => [...s.recs.values()].filter(r => r.type === 'draft').map(r => r.id);
+function touchForm() { if (!form) return; form.dirty = true; clearTimeout(form.timer); form.timer = setTimeout(flushDraft, 700); }
+function flushDraft() {
+  if (!S || !form?.dirty || form.saving) return;
+  clearTimeout(form.timer);
+  const s = S, d = { type: 'draft', kind: form.kind, editId: form.editId || '', values: formValues(form), updatedAt: Date.now() };
+  commit(s, () => ({ put: [{ ...d, id: draftIds(s)[0] || newId() }] })).catch(() => {});
+}
+function openForm({ kind, title, editId, values, fields, body, build, dirty }) {
+  const f = form = { kind, editId, fields, dirty: !!dirty }, err = errBox();
+  const finish = () => { clearTimeout(f.timer); if (form === f) form = null; };
+  const save = act(async () => {
+    if (f.saving) return;
+    const out = build(formValues(f));
+    err.textContent = out.error || '';
+    if (out.error) { err.scrollIntoView({ block: 'center' }); return; }
+    f.saving = true; clearTimeout(f.timer);
+    try {
+      const s = S, old = editId && s.recs.get(editId), now = Date.now();
+      await commit(s, () => ({ put: [{ ...out.rec, id: old ? editId : newId(), createdAt: old?.createdAt || now, updatedAt: now }], del: draftIds(s) }));
+      finish(); if (S !== s) return;
+      layer.close(); render(); toast('حُفظ مشفّرًا');
+    } finally { f.saving = false; }
+  });
+  const guard = async () => {
+    if (f.saving) return false;
+    if (f.dirty && !await ask({ title: 'تجاهل ما كتبته؟', msg: 'لم تحفظ التغييرات بعد.', options: [{ label: 'تجاهل', value: true, kind: 'danger' }], cancel: 'متابعة الكتابة' })) return false;
+    finish();
+    if (S) { const s = S; await commit(s, () => ({ del: draftIds(s) })).catch(() => {}); }
+    return true;
+  };
+  const layer = openSheet({ title, cancel: 'إلغاء', done: { label: 'حفظ', fn: save }, guard, body: h('form', { class: 'stack', autocomplete: 'off', oninput: touchForm, onsubmit: e => { e.preventDefault(); save(); } }, note(SECRET_NOTE), err, body(f, layerClose => { finish(); layer.close(); })) });
+}
+const group = (...x) => h('div', { class: 'group' }, x.map(f => f.el || f));
+function quickForm(v = {}, dirty) {
+  const fields = {
+    situation: field('المشكلة', { type: 'area', value: v.situation, placeholder: 'ما الذي كان يحتاج حلًا؟' }),
+    action: field('ماذا فعلت', { type: 'area', value: v.action, placeholder: 'خطوتك أنت تحديدًا' }),
+    result: field('النتيجة', { type: 'area', value: v.result, placeholder: 'ما الذي تغيّر؟' })
+  };
+  openForm({ kind: 'quick', title: 'إنجاز سريع', fields, dirty, body: (f, close) => [group(fields.situation, fields.action, fields.result),
+    h('p', { class: 'foot', text: 'يُحفظ بوسم «غير مكتمل» لتضيف الباقي لاحقًا.' }),
+    h('button', { type: 'button', class: 'btn plain', text: 'فتح النموذج الكامل', onclick: () => { const x = formValues(f), d = f.dirty; close(); achForm(null, x, d); } })],
+  build: x => !x.situation || !x.action || !x.result ? { error: 'اكتب الحقول الثلاثة: المشكلة، وماذا فعلت، والنتيجة.' }
+    : { rec: { type: 'ach', title: '', date: '', org: '', task: '', impact: '', skills: [], cvAr: '', cvEn: '', ...x } } });
+}
+function achForm(a, draft, dirty) {
+  const v = draft || (a ? { ...a, skills: a.skills.join('، ') } : {});
+  const F = (k, o) => field(ACH.find(x => x[0] === k)[1], { value: v[k], ...o });
+  const fields = { title: F('title'), date: F('date', { type: 'date' }), org: F('org'), situation: F('situation', { type: 'area' }), task: F('task', { type: 'area' }), action: F('action', { type: 'area' }), result: F('result', { type: 'area' }), impact: F('impact', { placeholder: 'مثال: خفض الوقت 30%' }), skills: F('skills', { hint: 'افصل بين المهارات بفاصلة.' }), cvAr: F('cvAr', { type: 'area' }), cvEn: F('cvEn', { type: 'area', ltr: true }) };
+  const known = skillCounts(true).slice(0, 30), inp = fields.skills.input, chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'مهارات سابقة' });
+  const sync = () => { const has = new Set(splitSkills(inp.value).map(norm)); chips.childNodes.forEach(c => c.setAttribute('aria-pressed', String(has.has(norm(c.textContent))))); };
+  chips.append(...known.map(s => h('button', { type: 'button', class: 'chip', dir: 'auto', text: s.name, onclick: () => { const l = splitSkills(inp.value), rest = l.filter(x => norm(x) !== norm(s.name)); inp.value = (rest.length < l.length ? rest : [...l, s.name]).join('، '); bidi(inp); sync(); touchForm(); } })));
+  inp.addEventListener('input', sync); sync();
+  if (known.length) fields.skills.el.append(chips);
+  openForm({ kind: 'ach', title: a ? 'تعديل الإنجاز' : 'إنجاز جديد', editId: a?.id, fields, dirty, body: () => [group(fields.title, fields.date, fields.org), h('h3', { class: 'sec', text: 'القصة' }), group(fields.situation, fields.task, fields.action, fields.result, fields.impact), h('h3', { class: 'sec', text: 'المهارات والسيرة' }), group(fields.skills, fields.cvAr, fields.cvEn)],
+    build: x => !(x.title || x.situation || x.action || x.result) ? { error: 'اكتب عنوانًا أو جزءًا من القصة على الأقل.' } : { rec: { type: 'ach', ...x, skills: splitSkills(x.skills) } } });
+}
+function appForm(a, draft, dirty) {
+  const v = draft || a || { status: 'applied', appliedAt: isoDay() };
+  const F = (k, o) => field(APP.find(x => x[0] === k)[1], { value: v[k], ...o });
+  const fields = { company: F('company'), role: F('role'), url: F('url', { type: 'url', ltr: true, placeholder: 'https://' }), status: F('status', { type: 'select', options: Object.entries(STATUS).map(([k, s]) => [k, s[0]]) }), appliedAt: F('appliedAt', { type: 'date' }), followUp: F('followUp', { type: 'date' }), notes: F('notes', { type: 'area' }) };
+  openForm({ kind: 'app', title: a ? 'تعديل التقديم' : 'تقديم جديد', editId: a?.id, fields, dirty, body: () => [group(fields.company, fields.role, fields.url), group(fields.status, fields.appliedAt, fields.followUp), group(fields.notes)],
+    build: x => !x.company ? { error: 'اكتب اسم الشركة.' } : x.url && !safeUrl(x.url) ? { error: 'الرابط غير مقبول. يجب أن يبدأ بـ http أو https.' } : { rec: { type: 'app', ...x } } });
+}
+async function offerDraft() {
+  const d = draftRec(); if (!d) return;
+  const s = S, v = await ask({ title: 'لديك مسودة غير محفوظة', msg: 'حُفظت مشفّرة قبل القفل. هل تريد إكمالها؟', options: [{ label: 'استعادة المسودة', value: 'open', kind: '' }, { label: 'حذف المسودة', value: 'del', kind: 'danger' }], cancel: 'لاحقًا' });
+  if (S !== s) return;
+  if (v === 'del') act(() => commit(s, () => ({ del: draftIds(s) })))();
+  if (v === 'open') { const old = d.editId ? s.recs.get(d.editId) : null; ({ quick: () => quickForm(d.values, true), ach: () => achForm(old, d.values, true), app: () => appForm(old, d.values, true) })[d.kind](); }
+}
+
+/* ───────────── الإعدادات ───────────── */
+const putSettings = patch => commit(S, { put: [{ ...settings(), ...patch, updatedAt: Date.now() }] });
+function skillsSheet() {
+  const f = field('المهارات', { type: 'area', value: settings().targetSkills.join('، '), hint: 'افصل بين المهارات بفاصلة.' });
+  const l = openSheet({ title: 'المهارات المستهدفة', cancel: 'إلغاء', done: { label: 'حفظ', fn: act(async () => { await putSettings({ targetSkills: splitSkills(f.value) }); l.close(); render(); toast('حُفظت القائمة'); }) }, body: [group(f)] });
+}
+function passSheet() {
+  const cur = passField('العبارة الحالية'), a = passField('العبارة الجديدة'), b = passField('أعد كتابة الجديدة'), err = errBox();
+  const btn = h('button', { class: 'btn', type: 'submit', text: 'تغيير العبارة' });
+  const l = openSheet({ title: 'تغيير عبارة المرور', cancel: 'إلغاء', body: h('form', { class: 'stack', onsubmit: e => { e.preventDefault(); busy(btn, 'جارٍ إعادة التشفير…', async () => {
+    const bad = !cur.input.value ? 'اكتب العبارة الحالية.' : passProblem(a.input.value) || (a.input.value !== b.input.value ? 'العبارتان الجديدتان غير متطابقتين.' : a.input.value === cur.input.value ? 'اختر عبارة مختلفة عن الحالية.' : '');
+    err.textContent = bad; if (bad) return;
+    const s = S;
+    if (s.corrupt && !await confirmDelete('توجد سجلات تالفة', `لا يمكن قراءة ${s.corrupt} من السجلات، وسيحذفها تغيير العبارة.`, 'متابعة وحذفها')) return;
+    try { b.take(); await changePass(s, cur.take(), a.take()); if (S !== s) return; l.close(); toast('تغيّرت العبارة. أنشئ نسخة احتياطية جديدة.'); }
+    catch (e) { err.textContent = e.name === 'OperationError' ? 'العبارة الحالية غير صحيحة. لم يتغير شيء.' : 'تعذّر تغيير العبارة. لم يتغير شيء.'; }
+  }); } }, group(cur, a, b), note('إذا نسيت العبارة الجديدة فقدت بياناتك نهائيًا.', 'red'), h('p', { class: 'foot', text: 'يُعاد تشفير كل السجلات بمفتاح جديد. النسخ الاحتياطية السابقة تبقى بعبارتها القديمة.' }), err, btn) });
+}
+async function exportSheet() {
+  const s = S, text = await makeBackup(s);
+  if (S !== s) return;
+  const file = new File([text], `raseedi-${isoDay()}.json`, { type: 'application/json' });
+  const saved = act(async () => { if (S !== s) return; await putSettings({ lastBackup: Date.now() }); l.close(); render(); toast('سُجّل تاريخ النسخة'); });
+  const canShare = !!navigator.canShare?.({ files: [file] });
+  const l = openSheet({ title: 'نسخة احتياطية', body: [
+    h('p', { class: 'wrap', text: 'النسخة جاهزة ومشفّرة بعبارة المرور الحالية. احفظها في مكان خارج هذا الجهاز، مثل تطبيق الملفات.' }),
+    s.corrupt > 0 && note(`لا تشمل النسخة ${s.corrupt} من السجلات التالفة.`),
+    note('لا يمكن فتح النسخة دون العبارة، حتى لو غيّرتها لاحقًا في التطبيق.'),
+    h('div', { class: 'stack' }, canShare && h('button', { type: 'button', class: 'btn', onclick: async () => { try { await navigator.share({ files: [file] }); saved(); } catch (e) { if (e.name !== 'AbortError') toast('تعذّرت المشاركة. جرّب التنزيل.'); } } }, icon('share'), 'حفظ أو مشاركة'),
+      h('button', { type: 'button', class: 'btn ' + (canShare ? 'soft' : ''), onclick: () => { const u = URL.createObjectURL(file); h('a', { href: u, download: file.name }).click(); setTimeout(() => URL.revokeObjectURL(u), 60_000); saved(); } }, icon('load'), 'تنزيل الملف'))] });
+}
+function importSheet(file) {
+  const p = passField('عبارة مرور النسخة'), err = errBox(), btn = h('button', { class: 'btn', type: 'submit', text: 'فتح النسخة' });
+  const l = openSheet({ title: 'استيراد نسخة', cancel: 'إلغاء', body: h('form', { class: 'stack', onsubmit: e => { e.preventDefault(); busy(btn, 'جارٍ التحقق…', async () => {
+    const s = S, pass = p.take(); err.textContent = '';
+    if (!pass) { err.textContent = 'اكتب عبارة مرور النسخة.'; return; }
+    let bk;
+    try { bk = await readBackup(file, pass); } catch (x) { err.textContent = x.message; return; }
+    if (S !== s) return;
+    const n = t => bk.records.filter(r => r.type === t).length;
+    const how = await ask({ title: 'النسخة سليمة', msg: `بتاريخ ${showDay(isoDay(new Date(bk.createdAt)))}، وفيها ${nAch(n('ach'))} و${nApp(n('app'))}.`, options: [{ label: 'دمج مع بياناتي', value: 'merge', kind: '' }, { label: 'استبدال كل بياناتي', value: 'replace', kind: 'danger' }] });
+    if (!how || S !== s) return;
+    if (how === 'replace' && !await confirmDelete('استبدال كل بياناتك؟', `سيُحذف من هذا الجهاز ${nAch(ofType('ach').length)} و${nApp(ofType('app').length)}، ولا يمكن التراجع. عبارة المرور الحالية لا تتغير.`, 'حذف الحالي والاستبدال')) return;
+    if (S !== s) return;
+    await act(() => applyBackup(s, bk, how))();
+    if (S !== s) return;
+    l.close(); ui.order = null; render();
+  }); } }, h('p', { class: 'muted', text: 'اكتب العبارة التي كانت مستخدمة وقت إنشاء النسخة.' }), group(p), err, btn) });
+}
+async function applyBackup(s, bk, how) {
+  const bs = bk.records.find(r => r.type === 'settings'), cur = settings(), data = bk.records.filter(r => r.type !== 'settings');
+  if (how === 'replace') await commit(s, { clear: true, put: [...data, { ...cur, targetSkills: bs?.targetSkills || [], lastBackup: bk.createdAt, updatedAt: Date.now() }] });
+  else await commit(s, { put: [...data.filter(r => !(s.recs.get(r.id)?.updatedAt >= r.updatedAt)), { ...cur, targetSkills: splitSkills([...cur.targetSkills, ...bs?.targetSkills || []].join(',')), updatedAt: Date.now() }] });
+  toast(how === 'replace' ? 'استُبدلت البيانات' : 'دُمجت النسخة');
+}
+
+/* ───────────── التشغيل ───────────── */
+let waiting = null, updating = false;
+function startWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  const only = u => { if (u !== './sw.js') throw new TypeError('blocked'); return u; };
+  const url = window.trustedTypes ? trustedTypes.createPolicy('raseedi', { createScriptURL: only }).createScriptURL('./sw.js') : './sw.js';
+  const ready = w => { if (w?.state === 'installed' && navigator.serviceWorker.controller) { waiting = w; if (S && ui.tab === 'set' && !layers.length) render(); } };
+  navigator.serviceWorker.register(url, { updateViaCache: 'none' }).then(reg => { ready(reg.waiting); reg.addEventListener('updatefound', () => { const w = reg.installing; w.addEventListener('statechange', () => ready(w)); }); }).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (updating) location.reload(); });
+}
+window.addEventListener('keydown', e => { if (e.key === 'Escape') layers.at(-1)?.tryClose(); });
+window.visualViewport?.addEventListener('resize', () => { const v = window.visualViewport; document.documentElement.style.setProperty('--kb', Math.max(0, window.innerHeight - v.height - v.offsetTop) + 'px'); });
+
+cover.append(icon('mark'));
+if (window.top !== window.self) { root.append(h('p', { text: 'لا يعمل «رصيدي» داخل صفحة أخرى.' })); return; }
+if (!window.isSecureContext || !crypto.subtle) { root.append(h('p', { text: 'يحتاج «رصيدي» إلى اتصال HTTPS.' })); return; }
+startWorker();
+showGate();
+})();
+</script>
+</body>
+</html>
