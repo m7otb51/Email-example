@@ -1,4 +1,4 @@
-import { Session, canClaim, categoriesFor, claimKey, judge, SLIP_RATE, SUITS, ashkalEligible, decideBot, randomDealer, revealLimit, shuffledDeck, strength, suitOf, teamOf, view, waiting, withSlip } from './engine/index.js';
+import { Session, balootSwallowed, bestProjects, canClaim, categoriesFor, claimKey, judge, SLIP_RATE, SUITS, ashkalEligible, decideBot, randomDealer, revealLimit, shuffledDeck, strength, suitOf, teamOf, view, waiting, withSlip } from './engine/index.js';
 import { back, face, pip, uri } from './faces.js';
 import { paintCarpet } from './carpet.js';
 import { tea } from './scene.js';
@@ -225,6 +225,7 @@ function actions(v) {
     if (showing) { const w = T[showing.trick].winner; hint(w === ME ? 'أخذتها أنت' : `أخذها ${WHO[w]}`); }
     else if (v.phase === 'last_window') hint(`الحساب بعد ${Math.max(0, Math.ceil((lastWindow - Date.now()) / 1000))}`);
     else if (mine) hint('دورك');
+    if (cfg.cheat && !showing) myHints(v).forEach(hint);
     if (v.phase === 'play') {
       if (t === 0 && !played) out.push(btn('مشروع', projectSheet));
       if (t > 0 && t < 3 && !played && v.projectTeam === 0) v.record.declarations.forEach((d, i) => { if (d.seat === ME && !d.revealed && t <= revealLimit(v, i)) out.push(btn(`افرش ${KIND[d.kind]}`, () => { if (showing) { showing = null; } revealing = i; sel.clear(); clearTimeout(timer); render(); })); });
@@ -413,6 +414,22 @@ function violations(s) {
   return [...s.record.tricks.flatMap((t, trick) => t.plays.flatMap(p => categoriesFor(s.record.mode).filter(k => k !== 'false_project').map(category => ({ category, accused: p.seat, trick })))),
     ...s.record.declarations.map((d, declaration) => ({ category: 'false_project', accused: d.seat, declaration }))].filter(ok);
 }
+const projectText = p => `${KIND[p.kind]}: ${p.quad ? `أربع ${RANK[p.top]}` : `${[...p.cards].sort((a, b) => 'AKQJT987'.indexOf(a[0]) - 'AKQJT987'.indexOf(b[0])).map(c => RANK[c[0]]).join('، ')} ${SUIT[suitOf(p.cards[0])]}`}`;
+/** مشاريعي وبلوتي في وقتها فقط: الإعلان في الأكلة الأولى، والفرش بعدها */
+function myHints(v) {
+  const T = v.record.tricks, t = T.length - 1, first = game.state.original[ME], trump = v.record.trump, out = [];
+  if (v.phase !== 'play' || T[t].plays.some(p => p.seat === ME)) return out;
+  const said = v.record.declarations.map((d, i) => ({ ...d, i })).filter(d => d.seat === ME), left = said.filter(d => t === 0 || d.revealed).map(d => d.kind);
+  const best = bestProjects(first, v.record.mode).filter(p => { const i = left.indexOf(p.kind); if (i >= 0) left.splice(i, 1); return i < 0; });
+  if (t === 0) for (const p of best) out.push(`عندك ${projectText(p)}`);
+  else if (v.projectTeam === 0) for (const d of said) if (!d.revealed && t <= revealLimit(v, d.i)) { const i = best.findIndex(p => p.kind === d.kind); if (i >= 0) out.push(`افرش ${projectText(best.splice(i, 1)[0])}`); }
+  const pair = trump ? [`K${trump}`, `Q${trump}`] : [];
+  if (pair.length && pair.every(c => first.includes(c)) && !balootSwallowed(v.record, ME, v.rules)) {
+    const inHand = pair.filter(c => v.hand.includes(c));
+    if (inHand.length === 2 && t === 0) out.push('عندك بلوت'); else if (inHand.length === 1) out.push(`اضغط بلوت مع ${name(inHand[0])}`);
+  }
+  return out;
+}
 const caught = c => { const card = game.state.record.tricks[c.trick]?.plays.find(p => p.seat === c.accused)?.card; return `${WHO[c.accused]} ${CLAIM[c.category]}${card ? ` (${name(card)})` : ''}`; };
 function setCheat(on) { cfg.cheat = on; save(); closeSheet(); }
 function cheatSheet() {
@@ -427,6 +444,8 @@ function cheatSheet() {
     const g = game?.state, live = g && !$('game').hidden;
     if (live) {
       for (const seat of [2, 1, 3]) if (g.hands[seat].length) s.append(el('h3', { textContent: WHO[seat] }), el('div', { className: 'peek' }, ...sorted(g.hands[seat]).map(c => el('img', { src: img(c), alt: name(c) }))));
+      const hold = g.original[ME].length ? bestProjects(g.original[ME], g.record.mode) : [];
+      if (hold.length) s.append(el('h3', { textContent: 'مشاريعك' }), ...hold.map(p => para(projectText(p))));
       const all = violations(g), done = new Set(g.claims.map(c => claimKey(c.claim)));
       s.append(el('h3', { textContent: 'المخالفات في هذي اليد' }));
       if (!all.length) s.append(para('ما أحد خالف للحين.'));

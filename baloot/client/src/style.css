@@ -59,7 +59,7 @@ fieldset input:focus-visible + span { outline: 3px solid var(--gold); outline-of
 @keyframes say { from { transform: translate(-50%, -50%) scale(.7); opacity: 0; } }
 #actions { position: absolute; z-index: 50; inset-inline: 8px; display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-end; gap: 8px; pointer-events: none; } #actions > * { pointer-events: auto; }
 #actions .btn { font-size: 16px; min-height: 46px; padding: 6px 15px; display: inline-flex; align-items: center; gap: 7px; } #actions .btn.main { box-shadow: inset 0 0 0 2px #f6e9d8, 0 5px 12px rgb(0 0 0 / .4); } #actions img { width: 20px; height: 20px; }
-#actions p { flex-basis: 100%; text-align: center; } #actions p span { display: inline-block; background: rgb(27 23 43 / .93); color: #f8f1e6; border-radius: 9px; padding: 6px 13px; font-size: 15px; font-weight: 600; }
+#actions p { flex-basis: 100%; text-align: center; } #actions p + p { margin-top: -4px; } #actions p span { display: inline-block; background: rgb(27 23 43 / .93); color: #f8f1e6; border-radius: 9px; padding: 6px 13px; font-size: 15px; font-weight: 600; }
 #toast { position: absolute; z-index: 95; left: 50%; top: calc(env(safe-area-inset-top) + 66px); transform: translateX(-50%); max-width: calc(100% - 32px); background: var(--wool); color: #fff; border-radius: 12px; padding: 11px 18px; font-size: 16px; font-weight: 600; text-align: center; opacity: 0; transition: opacity .2s; pointer-events: none; } #toast.show { opacity: 1; }
 
 /* الورقة السفلية */
@@ -81,5 +81,6 @@ table { width: 100%; border-collapse: collapse; font-size: 16px; margin-top: 8px
 .secret { display: block; width: 100%; min-height: 54px; margin-top: 12px; border: 2px solid var(--line); border-radius: 12px; background: #fff; font-size: 22px; font-weight: 700; text-align: center; letter-spacing: .12em; user-select: text; -webkit-user-select: text; } #sheet .wrong { min-height: 28px; margin-top: 6px; color: var(--red); font-weight: 700; }
 .peek { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; } .peek img { width: 100%; display: block; border-radius: 4px; box-shadow: 0 1px 4px rgb(0 0 0 / .3); }
 .foul { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 56px; border-top: 1px solid var(--line); font-size: 16px; font-weight: 600; }
+@media (max-height: 500px) and (min-width: 600px) { #actions p:has(+ p), #actions p + p { flex-basis: auto; margin-top: 0; } }
 @media (max-width: 374px) { #deal small { display: none; } }
 @media (prefers-reduced-motion: reduce) { .card, #toast, .switch input::after { transition-duration: .01s; } #sheet, .say { animation: none; } }
