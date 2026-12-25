@@ -15,7 +15,7 @@ class World {
     if (s.spy) { assert.ok(this.table.player(t)!.cheat); s = { ...s }; delete s.spy; } // ما عداه يبقى تحت الفحص نفسه
     const txt = JSON.stringify(s), g = this.table.d.state; for (const p of this.table.d.players) assert.ok(!txt.includes(p.token));
     if (!g?.exposed || !s.view) { if (!s.view) for (const c of DECK) assert.ok(!txt.includes(`"${c}"`)); return; }
-    const open = new Set([...g.hands[this.table.player(t)!.seat!], g.exposed, ...g.record.tricks.flatMap(x => x.plays.map(p => p.card)), ...g.record.declarations.flatMap(d => d.revealed ?? []), ...g.claims.flatMap(c => c.verdict.evidence)]);
+    const open = new Set([...g.hands[this.table.player(t)!.seat!], g.exposed, ...g.record.tricks.flatMap(x => x.plays.map(p => p.card)), ...g.record.declarations.flatMap(d => d.revealed ?? []), ...(g.record.sawa?.cards ?? []), ...g.claims.flatMap(c => c.verdict.evidence)]);
     for (const c of DECK) if (!open.has(c)) assert.ok(!txt.includes(`"${c}"`), `leak ${c}`);
     assert.ok(!txt.includes('audit'));
   }

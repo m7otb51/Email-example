@@ -5,6 +5,7 @@ import type { Rules } from './config.ts';
 import { CLAIM_CATEGORIES, balootGenuine, balootSwallowed, categoriesFor, claimKey, judge } from './claims.ts';
 import type { Claim, ClaimCategory, PublicRecord, Verdict } from './claims.ts';
 import { violationOf, winning } from './play.ts';
+import { SAWA_FROM } from './sawa.ts';
 import { KINDS, RAW, VALUE, classify, rankProject } from './projects.ts';
 import type { Kind } from './projects.ts';
 import { matchWinner, scoreQaid, scoreRound } from './scoring.ts';
@@ -24,6 +25,8 @@ export type Action =
   | { type: 'state'; quad: boolean; top: Rank }
   | { type: 'reveal'; declaration: number; cards: Card[] }
   | { type: 'play'; card: Card; akka?: boolean; baloot?: boolean }
+  /** باقي الأكلات لي: يكشف ورقه وينتهي اللعب. لا تتحقق الطاولة منه، والخصم يقيّد إذا كان غلط */
+  | { type: 'sawa' }
   /** يكشف كل ما نزل للمدّعي، ويلزمه بعدها تثبيت قيد */
   | { type: 'open_claim' }
   | { type: 'claim'; claim: Claim }
@@ -90,6 +93,7 @@ export function apply(prev: GameState, seat: Seat | 'system', a: Action | System
     case 'state': stateProject(s, seat, a.quad, a.top); break;
     case 'reveal': reveal(s, seat, a.declaration, a.cards); break;
     case 'play': play(s, seat, a.card, !!a.akka, !!a.baloot); break;
+    case 'sawa': sawa(s, seat); break;
     case 'open_claim': openClaim(s, seat); break;
     case 'claim': claim(s, seat, a.claim); break;
     case 'decide': decide(s, seat, a.choice); break;
@@ -262,10 +266,22 @@ function play(s: GameState, seat: Seat, card: Card, akka: boolean, baloot: boole
   if (s.record.tricks.length === 2) openComparison(s);
 }
 
+export const canSawa = (s: Pick<GameState, 'phase' | 'record' | 'turn'>, seat: Seat): boolean =>
+  s.phase === 'play' && s.turn === seat && s.record.tricks.length > SAWA_FROM && !s.record.tricks.at(-1)!.plays.length;
+function sawa(s: GameState, seat: Seat): void {
+  if (s.phase !== 'play') deny('wrong_phase');
+  if (s.turn !== seat) deny('not_your_turn');
+  if (!canSawa(s, seat)) deny('not_available');
+  const trick = trickNo(s); s.record.sawa = { seat, trick, cards: [...s.hands[seat]] };
+  if (judge(s.record, s.original as unknown as Record<Seat, Card[]>, { category: 'false_sawa', accused: seat, trick }, s.rules).valid) s.audit.push({ category: 'false_sawa', seat, trick });
+  s.phase = 'last_window'; s.turn = null; s.turnId++;
+}
+
 // ───────── القيد
 /** هل بقي شيء يمكن القيد عليه؟ حتى لا يُلزَم المدّعي بقيد غير ممكن */
 export function canClaim(s: Pick<GameState, 'record' | 'claims'>, seat: Seat): boolean {
   const done = new Set(s.claims.map(r => claimKey(r.claim))), foe = (x: Seat) => teamOf(x) !== teamOf(seat), cats = categoriesFor(s.record.mode);
+  const w = s.record.sawa; if (w && foe(w.seat) && !done.has(claimKey({ category: 'false_sawa', accused: w.seat, trick: w.trick }))) return true;
   return s.record.declarations.some((d, declaration) => foe(d.seat) && !done.has(claimKey({ category: 'false_project', accused: d.seat, declaration }))) ||
     s.record.tricks.some((t, trick) => t.plays.some(p => foe(p.seat) && cats.some(category => category !== 'false_project' && !done.has(claimKey({ category, accused: p.seat, trick })))));
 }
@@ -280,7 +296,8 @@ function claim(s: GameState, seat: Seat, c: Claim): void {
   if (!c || !CLAIM_CATEGORIES.includes(c.category) || !SEATS.includes(c.accused)) deny('malformed');
   if (!Number.isInteger(c.category === 'false_project' ? c.declaration : c.trick)) deny('malformed');
   if (teamOf(c.accused) === teamOf(seat)) deny('not_available');
-  if (c.category === 'false_project' ? s.record.declarations[c.declaration ?? -1]?.seat !== c.accused : !played(s, c.accused, c.trick ?? -1)) deny('malformed');
+  if (c.category === 'false_sawa') { if (s.record.sawa?.seat !== c.accused || s.record.sawa.trick !== c.trick) deny('malformed'); }
+  else if (c.category === 'false_project' ? s.record.declarations[c.declaration ?? -1]?.seat !== c.accused : !played(s, c.accused, c.trick ?? -1)) deny('malformed');
   if (c.proof !== undefined && !s.record.tricks.some(t => t.plays.some(p => p.seat === c.accused && p.card === c.proof))) deny('malformed');
   if (s.claims.some(r => claimKey(r.claim) === claimKey(c))) deny('already_claimed');
   const verdict = judge(s.record, s.original as unknown as Record<Seat, Card[]>, c, s.rules);
@@ -317,8 +334,10 @@ export function credits(s: GameState): { projects: Pair; projectRaw: Pair; baloo
 }
 function finish(s: GameState): void {
   const { trump, mode, tricks } = s.record, raw: Pair = [0, 0], won: Pair = [0, 0], c = s.contract!;
-  for (const t of tricks) { const w = teamOf(t.winner!); won[w]++; raw[w] += t.plays.reduce((n, p) => n + points(p.card, trump), 0); }
-  raw[teamOf(tricks[7].winner!)] += 10; // الأرض
+  for (const t of tricks) if (t.winner !== null) { const w = teamOf(t.winner); won[w]++; raw[w] += t.plays.reduce((n, p) => n + points(p.card, trump), 0); }
+  const w = s.record.sawa;
+  if (w) { const t = teamOf(w.seat); won[t] += 8 - w.trick; raw[t] += s.hands.flat().reduce((n, c) => n + points(c, trump), 0); }
+  raw[teamOf(w ? w.seat : tricks[7].winner!)] += 10; // الأرض
   close(s, scoreRound({
     mode, level: s.level, buyer: teamOf(c.buyer), doubler: s.doubler === null ? null : teamOf(s.doubler), raw, tricks: won, ...credits(s),
     reverseEligible: c.buyer === next(s.dealer) && s.original[c.buyer].some(x => rankOf(x) === 'A')

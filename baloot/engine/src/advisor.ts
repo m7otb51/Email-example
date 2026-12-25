@@ -66,7 +66,7 @@ export function adviseCard(t: Table4, me: Seat, rng: Rng = Math.random): CardAdv
 export function provable(v: Pick<View, 'record' | 'contract' | 'exposed' | 'claims' | 'rules'>, me: Seat): Claim | null {
   const claims = [...v.claims];
   for (;;) {
-    const c = findClaim({ ...v, me: next(me), claims } as View, 'professional');
+    const c = findClaim({ ...v, me: next(me), hand: [], claims } as unknown as View, 'professional');
     if (!c || c.accused === me) return c;
     claims.push({ by: next(me), claim: c } as View['claims'][number]); // مخالفة خويي: تخطّها وكمّل البحث
   }

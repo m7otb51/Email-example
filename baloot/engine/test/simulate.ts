@@ -13,7 +13,7 @@ function invariants(s: GameState): void {
   for (const me of SEATS) {
     const v = view(s, me), txt = JSON.stringify(v);
     check(!('audit' in v) && !('hands' in v) && !('deck' in v) && !('original' in v), 'private keys');
-    const open = new Set<Card>([...v.hand, s.exposed, ...s.record.tricks.flatMap(t => t.plays.map(p => p.card)), ...s.record.declarations.flatMap(d => d.revealed ?? []), ...s.claims.flatMap(c => c.verdict.evidence)]);
+    const open = new Set<Card>([...v.hand, s.exposed, ...s.record.tricks.flatMap(t => t.plays.map(p => p.card)), ...s.record.declarations.flatMap(d => d.revealed ?? []), ...(s.record.sawa?.cards ?? []), ...s.claims.flatMap(c => c.verdict.evidence)]);
     for (const c of DECK) if (!open.has(c)) check(!txt.includes(`"${c}"`), `leak ${c}`);
   }
 }

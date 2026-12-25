@@ -13,7 +13,7 @@ export function rotateView(v: View, me: Seat = v.me): View {
   return {
     ...v, me: r(v.me), dealer: r(v.dealer), scores: pair(v.scores), winner: t(v.winner), counts: [0, 1, 2, 3].map(i => v.counts[(i + me) % 4]), waiting: v.waiting.map(r), turn: rn(v.turn),
     bids: v.bids.map(b => ({ ...b, seat: r(b.seat) })), bid: v.bid && { ...v.bid, seat: r(v.bid.seat) }, contract: contract(v.contract), doubler: rn(v.doubler),
-    record: { ...v.record, tricks: v.record.tricks.map(x => ({ lead: r(x.lead), winner: rn(x.winner), plays: x.plays.map(p => ({ ...p, seat: r(p.seat) })) })), declarations: v.record.declarations.map(d => ({ ...d, seat: r(d.seat) })) },
+    record: { ...v.record, tricks: v.record.tricks.map(x => ({ lead: r(x.lead), winner: rn(x.winner), plays: x.plays.map(p => ({ ...p, seat: r(p.seat) })) })), declarations: v.record.declarations.map(d => ({ ...d, seat: r(d.seat) })), ...(v.record.sawa ? { sawa: { ...v.record.sawa, seat: r(v.record.sawa.seat) } } : {}) },
     projectTeam: t(v.projectTeam), claims: v.claims.map(claim), claimant: rn(v.claimant), result: result(v.result), history: v.history.map(h => ({ ...h, contract: contract(h.contract), result: result(h.result) }))
   };
 }

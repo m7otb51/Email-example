@@ -2,7 +2,7 @@ import { DECK, SEATS, SEQUENCE, SUITS, beats, next, partner, points, rankOf, str
 import type { Card, Seat, Suit } from './cards.ts';
 import { claimKey, judge } from './claims.ts';
 import type { Claim, ClaimCategory } from './claims.ts';
-import { ashkalEligible, kaweshEligible, revealLimit } from './game.ts';
+import { ashkalEligible, canSawa, kaweshEligible, revealLimit } from './game.ts';
 import type { Action } from './game.ts';
 import { violationOf, winning } from './play.ts';
 import type { Play, PlayContext } from './play.ts';
@@ -10,6 +10,7 @@ import { allProjects, rankProject } from './projects.ts';
 import type { Project } from './projects.ts';
 import { readSignal, smuggle } from './signals.ts';
 import type { Signal } from './signals.ts';
+import { sureSawa } from './sawa.ts';
 import type { View } from './view.ts';
 
 /**
@@ -58,6 +59,7 @@ export function knownCards(v: View): Record<Seat, Card[]> {
   if (v.contract && v.record.tricks.length) k[v.contract.taker].add(v.exposed!);
   for (const t of v.record.tricks) for (const p of t.plays) k[p.seat].add(p.card);
   for (const d of v.record.declarations) d.revealed?.forEach(c => k[d.seat].add(c));
+  v.record.sawa?.cards.forEach(c => k[v.record.sawa!.seat].add(c));
   return { 0: [...k[0]], 1: [...k[1]], 2: [...k[2]], 3: [...k[3]] };
 }
 /**
@@ -70,6 +72,11 @@ export function findClaim(v: View, level: BotLevel): Claim | null {
   const known = knownCards(v), foes = SEATS.filter(s => teamOf(s) !== teamOf(v.me));
   const done = new Set(v.claims.map(c => claimKey(c.claim)));
   const test = (c: Claim): boolean => !done.has(claimKey(c)) && judge(v.record, known, c, v.rules).penalty === 'qaid';
+  const w = v.record.sawa;
+  if (w && foes.includes(w.seat)) {
+    const c: Claim = { category: 'false_sawa', accused: w.seat, trick: w.trick }; // ما أعرف إلا ورقي وورقه المكشوف
+    if (!done.has(claimKey(c)) && judge(v.record, { ...known, [v.me]: myOriginal(v) }, c, v.rules).valid) return c;
+  }
   for (const accused of foes) {
     const full = known[accused].length === 8;
     const cats: ClaimCategory[] = level === 'intermediate' ? ['revoke'] : ['revoke', 'locked_lead', 'no_raise', ...(full ? ['no_ruff' as const] : [])];
@@ -236,6 +243,12 @@ export function decideBot(v: View, level: BotLevel, rng: Rng = Math.random): Act
         const i = mine.find(n => !v.record.declarations[n].revealed && t <= revealLimit(v, n) && best[mine.indexOf(n)]);
         if (i !== undefined) return { type: 'reveal', declaration: i, cards: best[mine.indexOf(i)].cards };
       }
+      if (level !== 'beginner' && v.hand.length > 1 && canSawa(v, v.me)) {
+        const tr = v.record.trump, had = myOriginal(v), gone = new Set(v.record.tricks.flatMap(x => x.plays.map(p => p.card)));
+        // البلوت يحتاج تنزيل الورقتين، فلا يستعجل السوا قبله
+        const baloot = !!tr && had.includes(`K${tr}`) && had.includes(`Q${tr}`) && (v.hand.includes(`K${tr}`) || v.hand.includes(`Q${tr}`));
+        if (!baloot && sureSawa(v.hand, DECK.filter(c => !gone.has(c) && !v.hand.includes(c)), tr, v.locked)) return { type: 'sawa' };
+      }
       const card = chooseCard(v, level, rng), { trump } = v.record;
       const a: Action = { type: 'play', card };
       if (trump) {
@@ -257,5 +270,7 @@ export function decideBot(v: View, level: BotLevel, rng: Rng = Math.random): Act
 /** نسبة السهو في كل ورقة. اللاعب الآلي لا يعلم أنه سها، ولا يتعمد المخالفة. */
 export const SLIP_RATE: Record<BotLevel, number> = { beginner: 0.06, intermediate: 0.035, advanced: 0.018, professional: 0.008 };
 export function withSlip(a: Action, v: View, rate: number, rng: Rng = Math.random): Action {
+  // سها وظن أن الباقي له، ومعه فعلًا أكثره
+  if (a.type === 'play' && v.hand.length > 1 && v.hand.length < 5 && canSawa(v, v.me) && rng() < rate) return { type: 'sawa' };
   return a.type === 'play' && v.hand.length > 1 && rng() < rate ? { type: 'play', card: pick(v.hand, rng) } : a;
 }

@@ -26,7 +26,7 @@ export type Message =
   | { t: 'cheat'; pass?: string; luck?: Luck | null; stack?: string[][] };
 export type Reply = string | null; // رمز الرفض
 
-export const TIME = { grace: 20_000, turn: 60_000, claiming: 90_000, pace: 950, trick: 2_100, reveal: 2_700, deal: 1_200, round: 25_000, window: 10_000, expire: 86_400_000 };
+export const TIME = { grace: 20_000, turn: 60_000, claiming: 90_000, pace: 950, trick: 2_100, reveal: 2_700, deal: 1_200, round: 25_000, window: 10_000, sawa: 20_000, expire: 86_400_000 };
 const LEVELS = ['beginner', 'intermediate', 'advanced', 'professional'], MAX_PLAYERS = 12;
 export const cleanName = (x: unknown): string => (typeof x === 'string' ? [...x.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, ' ').replace(/\s+/g, ' ').trim()].slice(0, 12).join('') : '');
 
@@ -142,7 +142,7 @@ export class Table {
   private advance(now: number): boolean {
     const s = this.d.state!, all = SEATS.every(x => this.auto(x, now) || this.at(x)!.goneAt !== null || this.d.ready.includes(x));
     if (s.phase === 'round_end' && (all || now >= this.d.since + TIME.round)) { this.system({ type: 'deal', deck: this.deck() }, now); return true; }
-    if (s.phase === 'last_window' && ((all && this.d.idle) || now >= this.d.since + TIME.window)) { this.system({ type: 'close_window' }, now); return true; }
+    if (s.phase === 'last_window' && ((all && this.d.idle) || now >= this.d.since + this.window())) { this.system({ type: 'close_window' }, now); return true; }
     return false;
   }
   private pace(): number {
@@ -150,6 +150,8 @@ export class Table {
     const swept = s.phase === 'last_window' || (last && !last.plays.length && s.record.tricks.length > 1);
     return reveal ? TIME.reveal : swept ? TIME.trick : TIME.pace;
   }
+  /** بعد السوا وقت أطول: الخصم يراجع الورق المكشوف قبل ما يقيّد */
+  private window = (): number => (this.d.state!.record.sawa ? TIME.sawa : TIME.window);
   private limit = (): number => (this.d.state!.phase === 'claiming' ? TIME.claiming : TIME.turn);
   /** متى يحين العمل التالي؟ null = لا شيء (في الانتظار، أو ما فيه أحد) */
   due(): number | null {
@@ -159,7 +161,7 @@ export class Table {
     if (s.phase === 'round_end') at.push(d.since + TIME.round);
     else {
       if (!d.idle) at.push(d.since + this.pace());
-      if (s.phase === 'last_window') at.push(d.since + TIME.window); else at.push(d.since + this.limit());
+      if (s.phase === 'last_window') at.push(d.since + this.window()); else at.push(d.since + this.limit());
     }
     // من انقطع يستلم عنه الكمبيوتر بعد المهلة
     for (const p of d.players) if (p.seat !== null && p.goneAt !== null && p.goneAt + TIME.grace > d.since) at.push(p.goneAt + TIME.grace);
@@ -200,7 +202,7 @@ export class Table {
       ...(s && seat !== null && me!.cheat ? { spy: { hands: SEATS.map(x => s.hands[(x + seat) % 4]), original: SEATS.map(x => s.original[(x + seat) % 4]), deck: s.deck } } : {}),
       view: s && seat !== null ? rotateView(view(s, seat)) : null,
       event: event && seat !== null ? (event.seat === 'system' ? event : { seat: rel(event.seat), action: shiftAction(event.action as Action, -seat) }) : null,
-      left: !s ? null : s.phase === 'last_window' ? Math.max(0, d.since + TIME.window - now) : mine ? Math.max(0, d.since + this.limit() - now) : null
+      left: !s ? null : s.phase === 'last_window' ? Math.max(0, d.since + this.window() - now) : mine ? Math.max(0, d.since + this.limit() - now) : null
     };
   }
 }
@@ -211,5 +213,6 @@ export function forcedClaim(v: View): Claim {
   const all: Claim[] = [
     ...v.record.tricks.flatMap((t, trick) => t.plays.filter(p => foe(p.seat)).flatMap(p => categoriesFor(v.record.mode).filter(c => c !== 'false_project').map(category => ({ category, accused: p.seat, trick })))),
     ...v.record.declarations.flatMap((x, declaration) => (foe(x.seat) ? [{ category: 'false_project' as const, accused: x.seat, declaration }] : []))];
+  const w = v.record.sawa; if (w && foe(w.seat)) all.push({ category: 'false_sawa', accused: w.seat, trick: w.trick });
   return all.find(c => !done.has(claimKey(c)))!;
 }

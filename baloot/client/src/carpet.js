@@ -1,5 +1,9 @@
 // سجادة منسوجة عقدة عقدة. كل وحدة في الشبكة خيط، والنقش يُحسب ولا يُحمّل كصورة.
-const C = { red: [186, 26, 24], deep: [122, 14, 20], wine: [84, 14, 22], navy: [27, 23, 43], white: [226, 214, 194], gold: [222, 164, 44], green: [42, 98, 74], rust: [202, 84, 32] };
+const PALETTE = {
+  dark: { red: [150, 34, 40], deep: [108, 24, 34], wine: [76, 22, 36], navy: [36, 30, 54], white: [226, 212, 192], gold: [214, 168, 84], green: [78, 124, 104], rust: [196, 104, 66] },
+  light: { red: [250, 246, 238], deep: [242, 232, 217], wine: [246, 239, 227], navy: [216, 172, 156], white: [186, 92, 84], gold: [224, 184, 112], green: [138, 172, 148], rust: [150, 178, 190] }
+};
+let C = PALETTE.dark;
 const mod = (a, n) => ((a % n) + n) % n;
 
 /** لون الميدالية المثمنة. x وy من المركز، وR نصف الحجم */
@@ -47,7 +51,8 @@ function squiggle(i, j) {
   const P = 15, x = mod(i, P) - 2, y = j - 2, k = mod(Math.floor(i / P), 3);
   return SQUIG[y]?.[x] === '#' ? [C.white, C.gold, C.green][k] : C.navy;
 }
-export function paintCarpet(canvas, w, h, dpr) {
+export function paintCarpet(canvas, w, h, dpr, theme = 'dark') {
+  C = PALETTE[theme];
   const K = w > 700 ? 2.6 : 2, nx = Math.ceil(w / K), ny = Math.ceil(h / K), px = Math.max(2, Math.round(K * Math.min(dpr, 2)));
   canvas.width = nx * px; canvas.height = ny * px;
   const g = canvas.getContext('2d'), img = g.createImageData(canvas.width, canvas.height), D = img.data;
@@ -55,7 +60,7 @@ export function paintCarpet(canvas, w, h, dpr) {
   let acc = 0; for (const b of bands) edge.push(acc += b);
   const inX = nx - 2 * acc, inY = ny - 2 * acc, target = wide ? 88 : 74, cx = Math.max(1, Math.round(inX / target)), cell = inX / cx, cy = Math.max(1, Math.round(inY / cell)), cellY = inY / cy, R = Math.floor(Math.min(cell, cellY) / 2) - 1;
   let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const rowTone = Array.from({ length: ny }, () => 0.95 + rnd() * 0.09), colTone = Array.from({ length: nx }, () => 0.97 + rnd() * 0.06);
+  const rowTone = Array.from({ length: ny }, () => 0.98 + rnd() * 0.04), colTone = Array.from({ length: nx }, () => 0.985 + rnd() * 0.03);
   for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
     const d = Math.min(x, y, nx - 1 - x, ny - 1 - y), side = d === x || d === nx - 1 - x;
     const along = side ? y - Math.floor(ny / 2) : x - Math.floor(nx / 2);
@@ -70,10 +75,10 @@ export function paintCarpet(canvas, w, h, dpr) {
       const ix = x - acc, iy = y - acc;
       c = medallion(Math.round(mod(ix, cell) - cell / 2), Math.round(mod(iy, cellY) - cellY / 2), R);
     }
-    const tone = rowTone[y] * colTone[x] * (0.92 + rnd() * 0.16);
+    const tone = rowTone[y] * colTone[x] * (0.97 + rnd() * 0.06);
     for (let j = 0; j < px; j++) for (let i = 0; i < px; i++) {
       // ظل الخيط: أفتح في الوسط وأغمق بين العقد
-      const s = tone * (j === px - 1 ? 0.72 : i === px - 1 ? 0.84 : 1.04), o = ((y * px + j) * canvas.width + x * px + i) * 4;
+      const s = tone * (theme === 'light' ? (j === px - 1 ? 0.95 : i === px - 1 ? 0.975 : 1.02) : j === px - 1 ? 0.88 : i === px - 1 ? 0.94 : 1.02), o = ((y * px + j) * canvas.width + x * px + i) * 4;
       D[o] = c[0] * s; D[o + 1] = c[1] * s; D[o + 2] = c[2] * s; D[o + 3] = 255;
     }
   }

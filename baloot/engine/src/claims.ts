@@ -5,19 +5,22 @@ import { violationOf } from './play.ts';
 import type { Play, PlayViolation } from './play.ts';
 import { canHold, classify } from './projects.ts';
 import type { Kind } from './projects.ts';
+import { sawaBreaker } from './sawa.ts';
 
-export type ClaimCategory = PlayViolation | 'false_akka' | 'false_project' | 'false_baloot';
-export const CLAIM_CATEGORIES: readonly ClaimCategory[] = ['revoke', 'no_ruff', 'no_raise', 'locked_lead', 'false_akka', 'false_project', 'false_baloot'];
+export type ClaimCategory = PlayViolation | 'false_akka' | 'false_project' | 'false_baloot' | 'false_sawa';
+export const CLAIM_CATEGORIES: readonly ClaimCategory[] = ['revoke', 'no_ruff', 'no_raise', 'locked_lead', 'false_akka', 'false_project', 'false_baloot', 'false_sawa'];
 
 export interface Declaration { seat: Seat; kind: Kind; stated?: { quad: boolean; top: Rank }; revealed?: Card[] }
 export interface Trick { lead: Seat; plays: Play[]; winner: Seat | null }
 /** ما حدث على الطاولة علنًا. لا يحوي أي ورقة مستورة. */
-export interface PublicRecord { mode: Mode; trump: Suit | null; locked: boolean; tricks: Trick[]; declarations: Declaration[] }
+export interface PublicRecord { mode: Mode; trump: Suit | null; locked: boolean; tricks: Trick[]; declarations: Declaration[]; /** من قال سوا، وأوراقه المكشوفة، ورقم الأكلة */ sawa?: { seat: Seat; trick: number; cards: Card[] } }
 
 export interface Claim { category: ClaimCategory; accused: Seat; /** رقم الأكلة من 0 */ trick?: number; /** رقم الإعلان من 0 */ declaration?: number; /** ورقة نزلت لاحقًا ويرى المدّعي أنها كشفته. اختيارية ولا تغيّر الحكم (U-26) */ proof?: Card }
 export interface Verdict { valid: boolean; penalty: 'qaid' | 'void' | null; /** أوراق الإثبات المكشوفة */ evidence: Card[] }
 
-export const categoriesFor = (mode: Mode): readonly ClaimCategory[] => (mode === 'sun' ? ['revoke', 'false_project'] : CLAIM_CATEGORIES);
+export const categoriesFor = (mode: Mode): readonly ClaimCategory[] => (mode === 'sun' ? ['revoke', 'false_project'] : CLAIM_CATEGORIES.filter(c => c !== 'false_sawa'));
+/** ومعها «سوا غلط» إذا قاله أحد */
+export const categoriesNow = (rec: PublicRecord): readonly ClaimCategory[] => [...categoriesFor(rec.mode), ...(rec.sawa ? ['false_sawa' as const] : [])];
 export const claimKey = (c: Claim): string => `${c.category}:${c.accused}:${c.category === 'false_project' ? 'd' + c.declaration : 't' + c.trick}`;
 
 export function handBefore(rec: PublicRecord, original: readonly Card[], seat: Seat, trick: number): Card[] {
@@ -58,6 +61,12 @@ export function judge(rec: PublicRecord, original: Record<Seat, readonly Card[]>
     if (!honest || wrongShow || reused) return { valid: true, penalty: 'qaid', evidence: d.revealed ?? [] };
     const missed = rules.unrevealedHundred === 'qaid' && d.kind === 'hundred' && !d.revealed && rec.tricks.length > 3;
     return missed ? { valid: true, penalty: 'qaid', evidence: [] } : no;
+  }
+  if (category === 'false_sawa') {
+    const w = rec.sawa; if (!w || w.seat !== accused) return no;
+    const others = ([0, 1, 2, 3] as Seat[]).filter(s => s !== accused).map(s => handBefore(rec, original[s], s, w.trick));
+    const breaker = sawaBreaker(w.cards, others, rec.trump, rec.locked);
+    return breaker ? { valid: true, penalty: 'qaid', evidence: [breaker] } : no;
   }
   const n = claim.trick ?? -1, trick = rec.tricks[n];
   const at = trick?.plays.findIndex(p => p.seat === accused) ?? -1;
